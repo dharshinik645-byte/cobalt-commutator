@@ -267,6 +267,7 @@ const state = {
   dcParticles: [],
   pulsePhase: 0,
   rotorAngle: 0,
+  rotorSpeed: 0.9,
   particles: [],
   empPulses: [],
   tremor: new MagneticTremor(),
@@ -683,9 +684,14 @@ function gameLoop(timestamp) {
 }
 
 function update(dt) {
-  state.pulsePhase += dt * 4.2;
-  const rotorSpeed = state.faultTriggered ? 2.4 : 0.9;
-  state.rotorAngle = (state.rotorAngle + dt * rotorSpeed) % (Math.PI * 2);
+  const targetSpeed = state.continuityBroken
+    ? 0.35
+    : state.faultTriggered
+      ? 2.6
+      : 1.35;
+  state.rotorSpeed += (targetSpeed - state.rotorSpeed) * Math.min(1, dt * 4);
+  state.rotorAngle = (state.rotorAngle + dt * state.rotorSpeed) % (Math.PI * 2);
+  state.pulsePhase += dt * (2.5 + state.rotorSpeed * 2.2);
 
   // Update ambient cobalt electrical arcs
   for (const arc of state.ambientArcs) {
@@ -1164,17 +1170,58 @@ function renderCommutatorAssembly(ctx) {
     ctx.stroke();
   }
 
-  // Rotor radial spokes & bolts
-  ctx.strokeStyle = "#1e3a5f";
-  ctx.lineWidth = 4;
+  // Metallic rotor blades
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI) / 3;
+    ctx.save();
+    ctx.rotate(a);
+    const bladeGrad = ctx.createLinearGradient(0, -10, ringR - 14, 10);
+    bladeGrad.addColorStop(0, "#1e3a5f");
+    bladeGrad.addColorStop(0.5, "#334155");
+    bladeGrad.addColorStop(1, "#0f172a");
+    ctx.fillStyle = bladeGrad;
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * (ringR - 12), Math.sin(a) * (ringR - 12));
+    ctx.moveTo(24, -7);
+    ctx.lineTo(ringR - 14, -12);
+    ctx.lineTo(ringR - 14, 12);
+    ctx.lineTo(24, 7);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
+    ctx.restore();
   }
+
+  // Rotation indicator arc on rotor
+  ctx.strokeStyle = state.continuityBroken ? "#f97316" : "#38bdf8";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 42, 0, Math.PI * 0.65);
+  ctx.stroke();
   ctx.restore();
+
+  // Central shaft & mechanical bearings
+  const shaftGrad = ctx.createRadialGradient(-4, -4, 2, 0, 0, 26);
+  shaftGrad.addColorStop(0, "#94a3b8");
+  shaftGrad.addColorStop(0.6, "#334155");
+  shaftGrad.addColorStop(1, "#0f172a");
+  ctx.fillStyle = shaftGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#475569";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Mechanical ball bearings around shaft
+  ctx.fillStyle = "#cbd5e1";
+  for (let i = 0; i < 8; i++) {
+    const ba = (i * Math.PI) / 4 - state.rotorAngle * 0.5;
+    ctx.beginPath();
+    ctx.arc(Math.cos(ba) * 18, Math.sin(ba) * 18, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Two spring-loaded brush contacts & electrical terminals
   const brushes = [
