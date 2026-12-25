@@ -1203,6 +1203,11 @@ function render() {
     ctx.fillText("WARNING: MAGNETIC TREMOR INTERFERENCE", CANVAS_WIDTH / 2, 108);
     ctx.restore();
   }
+
+  if (
+    state.gameState === GAME_STATES.PLAYING &&
+    state.continuityBroken
+  ) {
     renderInterruptionWarning(ctx);
   }
 
@@ -1815,9 +1820,8 @@ function renderLevel1Hints(ctx) {
       state.empPulses.push(
         new EMPPulse(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, "#38bdf8", 320)
       );
-      playTone(180, 0.2, "sawtooth");
-    }
-  }
+  // Continuity established / interrupted feedback banner
+  if (state.statusBanner.timer > 0) {
     ctx.globalAlpha = Math.min(1, state.statusBanner.timer);
     ctx.fillStyle = state.statusBanner.color;
     ctx.font = "bold 14px Consolas, monospace";
