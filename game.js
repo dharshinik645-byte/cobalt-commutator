@@ -792,6 +792,8 @@ function update(dt) {
   if (state.timeLeft <= 0 || state.stability <= 0 || state.energy <= 0) {
     state.timeLeft = Math.max(0, state.timeLeft);
     setGameState(GAME_STATES.GAME_OVER);
+    state.tremor.trigger(8);
+    spawnSparks(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, "#f97316", 24);
     playTone(110, 0.3, "sawtooth");
     return;
   }
@@ -809,18 +811,23 @@ function update(dt) {
     if (state.sectorIndex === 0) {
       state.survivalProgress += dt;
       if (state.survivalProgress >= state.survivalTarget) {
-        const timeBonus = Math.round(state.timeLeft * 15);
-        state.score += 500 + timeBonus;
-        setGameState(GAME_STATES.LEVEL_COMPLETE);
-        playTone(740, 0.15, "sine");
+        completeSector();
       }
     } else {
-      const timeBonus = Math.round(state.timeLeft * 15);
-      state.score += 500 + timeBonus;
-      setGameState(GAME_STATES.LEVEL_COMPLETE);
-      playTone(740, 0.15, "sine");
+      completeSector();
     }
   }
+}
+
+function completeSector() {
+  const timeBonus = Math.round(state.timeLeft * 15);
+  state.score += 500 + timeBonus;
+  setGameState(GAME_STATES.LEVEL_COMPLETE);
+  spawnSparks(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, "#34d399", 28);
+  state.empPulses.push(new EMPPulse(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, "#34d399", 180));
+  playTone(587, 0.1, "sine");
+  setTimeout(() => playTone(740, 0.12, "sine"), 90);
+  setTimeout(() => playTone(880, 0.18, "triangle"), 180);
 }
 
 function getTileConnections(tile) {
@@ -1611,34 +1618,55 @@ function renderHUD(ctx) {
 }
 
 function renderOverlay(ctx) {
-  ctx.fillStyle = "rgba(4, 7, 13, 0.82)";
+  ctx.fillStyle = "rgba(4, 7, 13, 0.85)";
   ctx.fillRect(0, 54, CANVAS_WIDTH, CANVAS_HEIGHT - 54);
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#38bdf8";
-  ctx.font = "bold 34px Consolas, monospace";
+  ctx.font = "bold 32px Consolas, monospace";
 
   let title = "SECTOR STABILIZED";
-  let subtitle = "ALL COBALT EXTRACTORS ONLINE // CLICK OR PRESS SPACE FOR NEXT SECTOR";
+  let stats = `ENERGY: ${Math.ceil(state.energy)}%  |  STABILITY: ${Math.ceil(state.stability)}%  |  SCORE: ${state.score}`;
+  let btnLabel = "CONTINUE TO NEXT SECTOR";
+  let accent = "#38bdf8";
 
   if (state.gameState === GAME_STATES.PAUSED) {
     title = "SIMULATION PAUSED";
-    subtitle = "CLICK OR PRESS P / ESC TO RESUME";
+    stats = "PRESS P / ESC OR CLICK TO RESUME";
+    btnLabel = "RESUME SIMULATION";
   } else if (state.gameState === GAME_STATES.GAME_OVER) {
-    ctx.fillStyle = "#f87171";
-    title = "CORE MELTDOWN";
-    subtitle = `FINAL SCORE: ${state.score} // CLICK OR PRESS SPACE TO RETRY`;
+    accent = "#f87171";
+    title = state.energy <= 0 ? "ENERGY DEPLETED" : "CORE MELTDOWN";
+    stats = `FINAL SCORE: ${state.score}  |  STABILITY: ${Math.ceil(state.stability)}%`;
+    btnLabel = "RETRY SECTOR";
   } else if (state.gameState === GAME_STATES.VICTORY) {
-    ctx.fillStyle = "#34d399";
+    accent = "#34d399";
     title = "PROTOCOL COMPLETE";
-    subtitle = `ALL SECTORS ONLINE // FINAL SCORE: ${state.score} // CLICK TO REPLAY`;
+    stats = `ALL SECTORS ONLINE  |  FINAL SCORE: ${state.score}`;
+    btnLabel = "REPLAY PROTOCOL";
   }
 
-  ctx.fillText(title, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 12);
+  ctx.fillStyle = accent;
+  ctx.fillText(title, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 36);
 
-  ctx.fillStyle = "#94a3b8";
+  ctx.fillStyle = "#cbd5e1";
   ctx.font = "14px Consolas, monospace";
-  ctx.fillText(subtitle, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28);
+  ctx.fillText(stats, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 4);
+
+  // Action button (CONTINUE / RETRY / RESUME)
+  const bw = 260;
+  const bh = 40;
+  const bx = CANVAS_WIDTH / 2 - bw / 2;
+  const by = CANVAS_HEIGHT / 2 + 32;
+  ctx.fillStyle = "rgba(14, 24, 42, 0.95)";
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 2;
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeRect(bx, by, bw, bh);
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "bold 13px Consolas, monospace";
+  ctx.fillText(btnLabel, CANVAS_WIDTH / 2, by + 25);
 }
 
 /* ==========================================================================
