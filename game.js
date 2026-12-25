@@ -461,8 +461,8 @@ function loadSector(index) {
   state.empFlashAlpha = 0;
   state.oreTremors = [];
   if (index >= 1) {
-    state.oreTremors.push(new OreTremor(140, 160, 85, 55, 30));
-    state.oreTremors.push(new OreTremor(CANVAS_WIDTH - 140, 420, -75, -60, 34));
+    state.oreTremors.push(new OreTremor(140, 160, 68, 48, 30));
+    state.oreTremors.push(new OreTremor(CANVAS_WIDTH - 140, 420, -62, -52, 34));
   }
   state.particles = [];
 
@@ -785,10 +785,10 @@ function gameLoop(timestamp) {
 
 function update(dt) {
   const targetSpeed = state.continuityBroken
-    ? 0.35
-    : state.faultTriggered
-      ? 2.6
-      : 1.35;
+    ? 0.4
+    : state.faultTriggered || state.tremorHazardActive
+      ? 2.3
+      : 1.4;
   state.rotorSpeed += (targetSpeed - state.rotorSpeed) * Math.min(1, dt * 4);
   state.rotorAngle = (state.rotorAngle + dt * state.rotorSpeed) % (Math.PI * 2);
   state.pulsePhase += dt * (2.5 + state.rotorSpeed * 2.2);
@@ -847,9 +847,12 @@ function update(dt) {
   if (state.gameState !== GAME_STATES.PLAYING) return;
 
   state.timeLeft -= dt;
-  if (state.faultTriggered || state.tremorHazardActive) {
-    state.stability = Math.max(0, state.stability - dt * 16);
-    state.energy = Math.max(0, state.energy - dt * 14);
+  if (state.faultTriggered) {
+    state.stability = Math.max(0, state.stability - dt * 15);
+    state.energy = Math.max(0, state.energy - dt * 12);
+  } else if (state.tremorHazardActive) {
+    state.stability = Math.max(0, state.stability - dt * 10);
+    state.energy = Math.max(0, state.energy - dt * 8);
   } else if (state.continuityBroken) {
     state.stability = Math.max(0, state.stability - dt * 6);
     state.energy = Math.max(0, state.energy - dt * 12);
@@ -879,9 +882,9 @@ function update(dt) {
   if (state.sectorIndex >= 1) {
     state.empCooldown -= dt;
     if (state.empCooldown <= 0) {
-      state.empCooldown = 14;
+      state.empCooldown = 15;
       state.lockedBrushId = state.lastBrushId;
-      state.lockTimer = 4.5;
+      state.lockTimer = 3.8;
       state.empFlashAlpha = 0.45;
       state.tremor.trigger(6);
       state.empPulses.push(
@@ -1723,9 +1726,9 @@ function renderLevel1Hints(ctx) {
   if (state.sectorIndex >= 1) {
     state.empCooldown -= dt;
     if (state.empCooldown <= 0) {
-      state.empCooldown = 14;
+      state.empCooldown = 15;
       state.lockedBrushId = state.lastBrushId;
-      state.lockTimer = 4.5;
+      state.lockTimer = 3.8;
       state.empFlashAlpha = 0.45;
       state.tremor.trigger(6);
       state.empPulses.push(
