@@ -511,9 +511,13 @@ function loadSector(index) {
   state.tremorHazardActive = false;
   state.lockedBrushId = null;
   state.lockTimer = 0;
-  state.empCooldown = 12;
+  state.empCooldown = 15;
   state.empFlashAlpha = 0;
   state.oreTremors = [];
+  for (const sw of state.brushContacts) {
+    sw.active = true;
+    sw.slideOffset = 0;
+  }
   if (index >= 1) {
     state.oreTremors.push(new OreTremor(140, 160, 68, 48, 30));
     state.oreTremors.push(new OreTremor(CANVAS_WIDTH - 140, 420, -62, -52, 34));
@@ -1102,6 +1106,7 @@ function updateDCParticles(dt) {
 }
 
 function spawnSparks(x, y, color, count) {
+  if (state.particles.length > 120) return;
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 35 + Math.random() * 95;
