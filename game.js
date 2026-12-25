@@ -120,6 +120,10 @@ const state = {
   pulsePhase: 0,
   particles: [],
   ambientArcs: [],
+  dustMotes: [],
+  oreDeposits: [],
+  rockLeft: [],
+  rockRight: [],
   audioEnabled: true,
   audioCtx: null,
   lastTimestamp: 0
@@ -134,6 +138,7 @@ function initGame() {
   state.ctx = state.canvas.getContext("2d");
 
   initAmbientArcs();
+  initEnvironment();
   buildSectorMenu();
   setupInput();
   loadSector(0);
@@ -153,6 +158,40 @@ function initAmbientArcs() {
       vy: -12 - Math.random() * 24,
       len: 20 + Math.random() * 45,
       alpha: 0.15 + Math.random() * 0.35
+    });
+  }
+}
+
+function initEnvironment() {
+  // Procedural jagged rocky cavern walls (left & right)
+  state.rockLeft = [];
+  state.rockRight = [];
+  for (let y = 0; y <= CANVAS_HEIGHT; y += 28) {
+    state.rockLeft.push({ x: 38 + Math.sin(y * 0.04) * 18 + Math.random() * 14, y });
+    state.rockRight.push({ x: CANVAS_WIDTH - (38 + Math.cos(y * 0.045) * 18 + Math.random() * 14), y });
+  }
+
+  // Glowing cobalt & amber-orange ore deposits embedded in rock
+  state.oreDeposits = [
+    { x: 24, y: 120, size: 14, color: "#38bdf8" },
+    { x: 32, y: 270, size: 18, color: "#0ea5e9" },
+    { x: 20, y: 420, size: 15, color: "#f97316" },
+    { x: CANVAS_WIDTH - 26, y: 150, size: 16, color: "#38bdf8" },
+    { x: CANVAS_WIDTH - 30, y: 330, size: 19, color: "#f97316" },
+    { x: CANVAS_WIDTH - 22, y: 470, size: 14, color: "#0ea5e9" }
+  ];
+
+  // Atmospheric dust motes & embers
+  state.dustMotes = [];
+  for (let i = 0; i < 36; i++) {
+    state.dustMotes.push({
+      x: Math.random() * CANVAS_WIDTH,
+      y: Math.random() * CANVAS_HEIGHT,
+      vx: (Math.random() - 0.5) * 14,
+      vy: -6 - Math.random() * 14,
+      r: 1 + Math.random() * 2,
+      color: i % 5 === 0 ? "#fb923c" : "#38bdf8",
+      alpha: 0.2 + Math.random() * 0.45
     });
   }
 }
@@ -443,6 +482,18 @@ function update(dt) {
     if (arc.x > CANVAS_WIDTH) arc.x = 0;
   }
 
+  // Update atmospheric dust motes
+  for (const m of state.dustMotes) {
+    m.x += m.vx * dt;
+    m.y += m.vy * dt;
+    if (m.y < -10) {
+      m.y = CANVAS_HEIGHT + 10;
+      m.x = Math.random() * CANVAS_WIDTH;
+    }
+    if (m.x < 0) m.x = CANVAS_WIDTH;
+    if (m.x > CANVAS_WIDTH) m.x = 0;
+  }
+
   for (let r = 0; r < state.rows; r++) {
     for (let c = 0; c < state.cols; c++) {
       const tile = state.grid[r][c];
@@ -612,12 +663,13 @@ function renderBackground(ctx) {
     CANVAS_HEIGHT / 2,
     560
   );
-  grad.addColorStop(0, "#0b1526");
-  grad.addColorStop(1, "#04070d");
+  grad.addColorStop(0, "#0b172a");
+  grad.addColorStop(1, "#03060c");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.045)";
+  // Subtle industrial blueprint grid
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.04)";
   ctx.lineWidth = 1;
   for (let x = 0; x < CANVAS_WIDTH; x += 30) {
     ctx.beginPath();
@@ -632,6 +684,21 @@ function renderBackground(ctx) {
     ctx.stroke();
   }
 
+  // Industrial pipes & mining machinery silhouettes
+  renderPipesAndMachinery(ctx);
+
+  // Hanging electrical cables
+  renderCables(ctx);
+
+  // Rocky underground cavern walls
+  renderRockWalls(ctx);
+
+  // Glowing cobalt & orange ore deposits
+  renderOreDeposits(ctx);
+
+  // Metallic platforms flanking the circuit board
+  renderPlatforms(ctx);
+
   // Animated cobalt electrical arcs
   ctx.lineWidth = 1.5;
   for (const arc of state.ambientArcs) {
@@ -640,6 +707,118 @@ function renderBackground(ctx) {
     ctx.moveTo(arc.x, arc.y);
     ctx.lineTo(arc.x + Math.sin(state.pulsePhase + arc.y * 0.02) * 8, arc.y - arc.len);
     ctx.stroke();
+  }
+
+  // Atmospheric dust motes & embers
+  for (const m of state.dustMotes) {
+    ctx.globalAlpha = m.alpha;
+    ctx.fillStyle = m.color;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function renderRockWalls(ctx) {
+  ctx.fillStyle = "#060c17";
+  ctx.strokeStyle = "#132238";
+  ctx.lineWidth = 2;
+
+  // Left rock wall
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  for (const pt of state.rockLeft) ctx.lineTo(pt.x, pt.y);
+  ctx.lineTo(0, CANVAS_HEIGHT);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Right rock wall
+  ctx.beginPath();
+  ctx.moveTo(CANVAS_WIDTH, 0);
+  for (const pt of state.rockRight) ctx.lineTo(pt.x, pt.y);
+  ctx.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function renderOreDeposits(ctx) {
+  const glowPulse = 8 + Math.sin(state.pulsePhase * 0.8) * 4;
+  for (const ore of state.oreDeposits) {
+    ctx.save();
+    ctx.translate(ore.x, ore.y);
+    ctx.shadowColor = ore.color;
+    ctx.shadowBlur = glowPulse;
+    ctx.fillStyle = ore.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -ore.size);
+    ctx.lineTo(ore.size * 0.65, 0);
+    ctx.lineTo(0, ore.size * 0.8);
+    ctx.lineTo(-ore.size * 0.65, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function renderPipesAndMachinery(ctx) {
+  // Vertical industrial pipes
+  const pipeXs = [82, 102, CANVAS_WIDTH - 102, CANVAS_WIDTH - 82];
+  for (const px of pipeXs) {
+    ctx.fillStyle = "#0c1829";
+    ctx.fillRect(px - 5, 54, 10, CANVAS_HEIGHT - 54);
+    ctx.strokeStyle = "#1e324d";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px - 5, 54, 10, CANVAS_HEIGHT - 54);
+
+    // Orange hazard collar
+    ctx.fillStyle = "#ea580c";
+    ctx.fillRect(px - 7, 170, 14, 6);
+    ctx.fillRect(px - 7, 390, 14, 6);
+  }
+
+  // Background mining turbine / drill housing silhouettes
+  ctx.fillStyle = "#091322";
+  ctx.fillRect(68, 465, 56, 75);
+  ctx.fillRect(CANVAS_WIDTH - 124, 465, 56, 75);
+  ctx.strokeStyle = "#1e324d";
+  ctx.strokeRect(68, 465, 56, 75);
+  ctx.strokeRect(CANVAS_WIDTH - 124, 465, 56, 75);
+}
+
+function renderCables(ctx) {
+  ctx.strokeStyle = "#172a45";
+  ctx.lineWidth = 2.5;
+  const spans = [
+    [0, 75, 190, 105],
+    [CANVAS_WIDTH - 190, 105, CANVAS_WIDTH, 75]
+  ];
+  for (const [x1, y1, x2, y2] of spans) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) / 2, y1 + 32, x2, y2);
+    ctx.stroke();
+  }
+}
+
+function renderPlatforms(ctx) {
+  const platY = [195, 365];
+  for (const y of platY) {
+    // Left & right metallic catwalks
+    ctx.fillStyle = "#111f33";
+    ctx.fillRect(46, y, 105, 10);
+    ctx.fillRect(CANVAS_WIDTH - 151, y, 105, 10);
+    ctx.strokeStyle = "#294466";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(46, y, 105, 10);
+    ctx.strokeRect(CANVAS_WIDTH - 151, y, 105, 10);
+
+    // Orange safety trim
+    ctx.fillStyle = "#f97316";
+    ctx.fillRect(46, y, 14, 3);
+    ctx.fillRect(CANVAS_WIDTH - 60, y, 14, 3);
   }
 }
 
