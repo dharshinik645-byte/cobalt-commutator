@@ -449,6 +449,7 @@ function loadSector(index) {
   state.timeLeft = sector.timeLimit;
   state.stability = 100;
   state.energy = 100;
+  state.survivalTarget = index === 0 ? 20 : index === 1 ? 35 : 0;
   state.survivalProgress = 0;
   state.tutorialStep = 0;
   state.wasContinuityBroken = false;
@@ -902,8 +903,9 @@ function update(dt) {
     !state.faultTriggered &&
     !state.continuityBroken
   ) {
-    if (state.sectorIndex === 0) {
+    if (state.survivalTarget > 0) {
       state.survivalProgress += dt;
+      state.score += dt * 25;
       if (state.survivalProgress >= state.survivalTarget) {
         completeSector();
       }
@@ -915,7 +917,8 @@ function update(dt) {
 
 function completeSector() {
   const timeBonus = Math.round(state.timeLeft * 15);
-  state.score += 500 + timeBonus;
+  const stabilityBonus = Math.round(state.stability * 5);
+  state.score = Math.round(state.score) + 500 + timeBonus + stabilityBonus;
   setGameState(GAME_STATES.LEVEL_COMPLETE);
   spawnSparks(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, "#34d399", 28);
   state.empPulses.push(new EMPPulse(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, "#34d399", 180));
@@ -1086,6 +1089,13 @@ function render() {
   renderParticles(ctx);
 
   ctx.restore();
+
+  if (
+    state.gameState === GAME_STATES.PLAYING &&
+    state.survivalTarget > 0
+  ) {
+    renderSurvivalProgress(ctx);
+  }
 
   if (
     state.gameState === GAME_STATES.PLAYING &&
@@ -1651,9 +1661,8 @@ function renderDCParticles(ctx) {
   ctx.restore();
 }
 
-function renderLevel1Hints(ctx) {
+function renderSurvivalProgress(ctx) {
   ctx.save();
-  // 20-second survival progress indicator
   const progW = 280;
   const progX = CANVAS_WIDTH / 2 - progW / 2;
   const progY = 64;
@@ -1675,6 +1684,12 @@ function renderLevel1Hints(ctx) {
     CANVAS_WIDTH / 2,
     progY + 15
   );
+  ctx.restore();
+}
+
+function renderLevel1Hints(ctx) {
+  ctx.save();
+  ctx.textAlign = "center";
 
   // Interactive tutorial highlights & contextual instructions (fade out after 5s of sustained flow)
   if (state.survivalProgress < 5) {
