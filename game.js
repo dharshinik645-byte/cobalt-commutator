@@ -253,8 +253,8 @@ const state = {
   hoverCell: null,
   hoverSwitch: null,
   brushContacts: [
-    { id: 1, label: "BRUSH 1 [1]", active: true, x: 56, y: 235, w: 86, h: 40 },
-    { id: 2, label: "BRUSH 2 [2]", active: true, x: 758, y: 235, w: 86, h: 40 }
+    { id: 1, label: "BRUSH 1 [1]", active: true, slideOffset: 0, x: 56, y: 235, w: 86, h: 42 },
+    { id: 2, label: "BRUSH 2 [2]", active: true, slideOffset: 0, x: 758, y: 235, w: 86, h: 42 }
   ],
   timeLeft: 0,
   stability: 100,
@@ -716,6 +716,10 @@ function update(dt) {
 
   state.empPulses = state.empPulses.filter((emp) => emp.update(dt));
   state.tremor.update(dt);
+  for (const sw of state.brushContacts) {
+    const targetOffset = sw.active ? 0 : 12;
+    sw.slideOffset += (targetOffset - sw.slideOffset) * Math.min(1, dt * 18);
+  }
   updateParticles(dt);
 
   if (state.gameState !== GAME_STATES.PLAYING) return;
@@ -1130,22 +1134,25 @@ function renderCommutatorAssembly(ctx) {
 
   // Two spring-loaded brush contacts & electrical terminals
   const brushes = [
-    { side: -1, active: state.brushContacts[0].active },
-    { side: 1, active: state.brushContacts[1].active }
+    { side: -1, sw: state.brushContacts[0] },
+    { side: 1, sw: state.brushContacts[1] }
   ];
   for (const b of brushes) {
-    const bx = b.side * (ringR + (b.active ? 2 : 12));
+    const bx = b.side * (ringR + 2 + b.sw.slideOffset);
     ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = b.active ? "#38bdf8" : "#f97316";
+    ctx.strokeStyle = b.sw.active ? "#38bdf8" : "#f97316";
     ctx.lineWidth = 2;
     ctx.fillRect(bx - 10, -14, 20, 28);
     ctx.strokeRect(bx - 10, -14, 20, 28);
 
-    // Terminal post
-    ctx.fillStyle = b.active ? "#38bdf8" : "#f97316";
+    // Terminal post & colored indicator LED
+    ctx.fillStyle = b.sw.active ? "#38bdf8" : "#f97316";
+    ctx.shadowColor = b.sw.active ? "#38bdf8" : "#f97316";
+    ctx.shadowBlur = 8;
     ctx.beginPath();
     ctx.arc(b.side * (outerR + 14), b.side * 10, 5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
   }
 
   ctx.restore();
@@ -1267,9 +1274,14 @@ function renderBrushSwitches(ctx) {
     ctx.textAlign = "center";
     ctx.fillText(sw.label, sw.x + sw.w / 2, sw.y + 16);
 
+    // Colored status indicator dot + ON/OFF label
+    ctx.beginPath();
+    ctx.arc(sw.x + 22, sw.y + 29, 4, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = "#e2e8f0";
-    ctx.font = "10px Consolas, monospace";
-    ctx.fillText(sw.active ? "ENGAGED" : "BYPASS", sw.x + sw.w / 2, sw.y + 31);
+    ctx.font = "bold 10px Consolas, monospace";
+    ctx.fillText(sw.active ? "ON" : "OFF", sw.x + sw.w / 2 + 6, sw.y + 33);
     ctx.restore();
   }
 }
