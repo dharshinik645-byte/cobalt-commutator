@@ -101,6 +101,31 @@ const SECTORS = [
 ];
 
 /* ==========================================================================
+   REUSABLE COLLISION & PHYSICS SYSTEM
+   ========================================================================== */
+
+const Physics = {
+  pointInRect(px, py, rect) {
+    return px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h;
+  },
+
+  circleIntersects(x1, y1, r1, x2, y2, r2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const radii = r1 + r2;
+    return dx * dx + dy * dy <= radii * radii;
+  },
+
+  circleRectIntersects(cx, cy, cr, rect) {
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy <= cr * cr;
+  }
+};
+
+/* ==========================================================================
    REUSABLE SIMULATION CLASSES
    ========================================================================== */
 
@@ -648,7 +673,7 @@ function handlePointerMove(e) {
   // Check Brush Contact switch hover
   state.hoverSwitch = null;
   for (const sw of state.brushContacts) {
-    if (x >= sw.x && x <= sw.x + sw.w && y >= sw.y && y <= sw.y + sw.h) {
+    if (Physics.pointInRect(x, y, sw)) {
       state.hoverSwitch = sw.id;
       break;
     }
@@ -690,7 +715,7 @@ function handlePointerDown(e) {
 
   // Check if a Brush Contact switch was clicked
   for (const sw of state.brushContacts) {
-    if (x >= sw.x && x <= sw.x + sw.w && y >= sw.y && y <= sw.y + sw.h) {
+    if (Physics.pointInRect(x, y, sw)) {
       flipBrushContact(sw.id);
       return;
     }
@@ -831,8 +856,7 @@ function update(dt) {
   const commY = CANVAS_HEIGHT / 2 + 28;
   for (const t of state.oreTremors) {
     t.update(dt);
-    const dist = Math.hypot(t.x - commX, t.y - commY);
-    if (dist < 228 + t.radius && !state.continuityBroken) {
+    if (Physics.circleIntersects(t.x, t.y, t.radius, commX, commY, 228) && !state.continuityBroken) {
       state.tremorHazardActive = true;
       state.tremor.trigger(3.2);
       if (Math.random() < 0.35) spawnSparks(t.x, t.y, "#f97316", 3);
