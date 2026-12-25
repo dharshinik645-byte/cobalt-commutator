@@ -251,6 +251,11 @@ const state = {
   boardX: 0,
   boardY: 0,
   hoverCell: null,
+  hoverSwitch: null,
+  brushContacts: [
+    { id: 1, label: "BRUSH 1 [1]", active: true, x: 56, y: 235, w: 86, h: 40 },
+    { id: 2, label: "BRUSH 2 [2]", active: true, x: 758, y: 235, w: 86, h: 40 }
+  ],
   timeLeft: 0,
   stability: 100,
   score: 0,
@@ -512,6 +517,25 @@ function setupInput() {
   });
   document.getElementById("soundToggleBtn")?.addEventListener("click", toggleAudio);
   document.getElementById("menuSoundBtn")?.addEventListener("click", toggleAudio);
+  document.getElementById("pauseBtn")?.addEventListener("click", () => {
+    if (state.gameState === GAME_STATES.PLAYING) setGameState(GAME_STATES.PAUSED);
+    else if (state.gameState === GAME_STATES.PAUSED) setGameState(GAME_STATES.PLAYING);
+  });
+  document.getElementById("restartBtn")?.addEventListener("click", () => {
+    if (
+      state.gameState === GAME_STATES.PLAYING ||
+      state.gameState === GAME_STATES.PAUSED ||
+      state.gameState === GAME_STATES.GAME_OVER
+    ) {
+      loadSector(state.sectorIndex);
+      setGameState(GAME_STATES.PLAYING);
+      playTone(260, 0.08, "triangle");
+    }
+  });
+  document.getElementById("menuBtn")?.addEventListener("click", () => {
+    setGameState(GAME_STATES.MENU);
+    playTone(360, 0.05, "sine");
+  });
 }
 
 function getCanvasCoords(e) {
@@ -524,6 +548,17 @@ function getCanvasCoords(e) {
 
 function handlePointerMove(e) {
   const { x, y } = getCanvasCoords(e);
+  if (x < 0 || x > CANVAS_WIDTH || y < 0 || y > CANVAS_HEIGHT) return;
+
+  // Check Brush Contact switch hover
+  state.hoverSwitch = null;
+  for (const sw of state.brushContacts) {
+    if (x >= sw.x && x <= sw.x + sw.w && y >= sw.y && y <= sw.y + sw.h) {
+      state.hoverSwitch = sw.id;
+      break;
+    }
+  }
+
   const col = Math.floor((x - state.boardX) / state.tileSize);
   const row = Math.floor((y - state.boardY) / state.tileSize);
 
@@ -532,6 +567,11 @@ function handlePointerMove(e) {
   } else {
     state.hoverCell = null;
   }
+
+  const overInteractive =
+    state.hoverSwitch !== null ||
+    (state.hoverCell && state.grid[state.hoverCell.row][state.hoverCell.col].rotatable);
+  state.canvas.style.cursor = overInteractive ? "pointer" : "default";
 }
 
 function handlePointerDown(e) {
@@ -551,6 +591,16 @@ function handlePointerDown(e) {
   if (state.gameState !== GAME_STATES.PLAYING) return;
 
   const { x, y } = getCanvasCoords(e);
+  if (x < 0 || x > CANVAS_WIDTH || y < 0 || y > CANVAS_HEIGHT) return;
+
+  // Check if a Brush Contact switch was clicked
+  for (const sw of state.brushContacts) {
+    if (x >= sw.x && x <= sw.x + sw.w && y >= sw.y && y <= sw.y + sw.h) {
+      flipBrushContact(sw.id);
+      return;
+    }
+  }
+
   const col = Math.floor((x - state.boardX) / state.tileSize);
   const row = Math.floor((y - state.boardY) / state.tileSize);
 
@@ -574,10 +624,29 @@ function handlePointerDown(e) {
   traceCircuit();
 }
 
+function flipBrushContact(id) {
+  if (state.gameState !== GAME_STATES.PLAYING) return;
+  const sw = state.brushContacts.find((b) => b.id === id);
+  if (!sw) return;
+
+  sw.active = !sw.active;
+  playTone(sw.active ? 620 : 310, 0.07, "triangle");
+  spawnSparks(sw.x + sw.w / 2, sw.y + sw.h / 2, sw.active ? "#38bdf8" : "#f97316", 8);
+  state.empPulses.push(
+    new EMPPulse(sw.x + sw.w / 2, sw.y + sw.h / 2, sw.active ? "#38bdf8" : "#f97316", 55)
+  );
+  traceCircuit();
+}
+
 function handleKeyDown(e) {
   const key = e.key.toLowerCase();
-  if (key === "r" && state.gameState === GAME_STATES.PLAYING) {
+  if (key === "1") {
+    flipBrushContact(1);
+  } else if (key === "2") {
+    flipBrushContact(2);
+  } else if (key === "r" && (state.gameState === GAME_STATES.PLAYING || state.gameState === GAME_STATES.PAUSED)) {
     loadSector(state.sectorIndex);
+    setGameState(GAME_STATES.PLAYING);
     playTone(260, 0.08, "triangle");
   } else if (key === "m") {
     toggleAudio();
@@ -785,6 +854,7 @@ function render() {
 
   renderBackground(ctx);
   renderBoard(ctx);
+  renderBrushSwitches(ctx);
   for (const emp of state.empPulses) emp.render(ctx);
   renderParticles(ctx);
 
@@ -1077,6 +1147,28 @@ function renderTile(ctx, tile) {
   }
 
   ctx.restore();
+}
+
+function renderBrushSwitches(ctx) {
+  for (const sw of state.brushContacts) {
+    const hovered = state.hoverSwitch === sw.id;
+    ctx.save();
+    ctx.fillStyle = hovered ? "#162944" : "#0b1628";
+    ctx.strokeStyle = sw.active ? "#38bdf8" : "#f97316";
+    ctx.lineWidth = hovered ? 2.5 : 1.5;
+    ctx.fillRect(sw.x, sw.y, sw.w, sw.h);
+    ctx.strokeRect(sw.x, sw.y, sw.w, sw.h);
+
+    ctx.fillStyle = sw.active ? "#38bdf8" : "#f97316";
+    ctx.font = "bold 10px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(sw.label, sw.x + sw.w / 2, sw.y + 16);
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "10px Consolas, monospace";
+    ctx.fillText(sw.active ? "ENGAGED" : "BYPASS", sw.x + sw.w / 2, sw.y + 31);
+    ctx.restore();
+  }
 }
 
 function renderParticles(ctx) {
