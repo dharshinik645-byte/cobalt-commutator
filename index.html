@@ -12,17 +12,88 @@
       <div class="cabinet-header">
         <span class="badge">DEEP-CRUST PROTOCOL // REV 4.2</span>
         <h1>COBALT CIRCUIT</h1>
-        <span class="status-led" id="statusLed">ONLINE</span>
+        <div class="header-controls">
+          <button id="soundToggleBtn" class="hud-btn" type="button" aria-label="Toggle Sound">
+            AUDIO: ON
+          </button>
+          <span class="status-led" id="statusLed">STANDBY</span>
+        </div>
       </div>
 
       <div class="canvas-frame">
         <canvas id="gameCanvas" width="900" height="560"></canvas>
+
+        <!-- Main Menu Overlay -->
+        <section id="mainMenu" class="ui-screen active" aria-label="Main Menu">
+          <div class="menu-panel">
+            <div class="protocol-tag">SUBTERRANEAN POWER &amp; EXTRACTION SIM</div>
+            <h2 class="menu-title">COBALT CIRCUIT</h2>
+            <p class="menu-subtitle">DEEP-CRUST PROTOCOL</p>
+
+            <div class="menu-actions">
+              <button id="playBtn" class="sim-btn primary" type="button">
+                <span class="btn-dot"></span> PLAY SIMULATION
+              </button>
+              <button id="levelSelectBtn" class="sim-btn" type="button">
+                LEVEL SELECT
+              </button>
+              <button id="instructionsBtn" class="sim-btn" type="button">
+                INSTRUCTIONS
+              </button>
+              <button id="menuSoundBtn" class="sim-btn subtle" type="button">
+                SOUND: ON
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Select Overlay -->
+        <section id="levelSelectMenu" class="ui-screen" aria-label="Level Select">
+          <div class="menu-panel wide">
+            <div class="protocol-tag">SECTOR SELECTION // DEEP-CRUST GRID</div>
+            <h3 class="panel-heading">SELECT MINE SECTOR</h3>
+            <div id="sectorGrid" class="sector-grid"></div>
+            <button id="backFromLevelsBtn" class="sim-btn subtle" type="button">
+              &larr; BACK TO MENU
+            </button>
+          </div>
+        </section>
+
+        <!-- Instructions Overlay -->
+        <section id="instructionsMenu" class="ui-screen" aria-label="Instructions">
+          <div class="menu-panel wide">
+            <div class="protocol-tag">OPERATOR BRIEFING</div>
+            <h3 class="panel-heading">PROTOCOL INSTRUCTIONS</h3>
+            <div class="instructions-grid">
+              <div class="inst-card">
+                <span class="inst-key">LEFT CLICK</span>
+                <p>Rotate conduit clockwise (90&deg;)</p>
+              </div>
+              <div class="inst-card">
+                <span class="inst-key">RIGHT CLICK</span>
+                <p>Rotate conduit counter-clockwise</p>
+              </div>
+              <div class="inst-card">
+                <span class="inst-key">OBJECTIVE</span>
+                <p>Route cobalt power from the Core (circle) to all Extractors (green squares).</p>
+              </div>
+              <div class="inst-card">
+                <span class="inst-key">HAZARDS</span>
+                <p>Avoid routing power into Fault nodes (red triangles) or stability will drop.</p>
+              </div>
+            </div>
+            <button id="backFromInstBtn" class="sim-btn subtle" type="button">
+              &larr; BACK TO MENU
+            </button>
+          </div>
+        </section>
       </div>
 
       <div class="cabinet-footer">
         <span>[L-CLICK] Rotate CW</span>
         <span>[R-CLICK] Rotate CCW</span>
         <span>[R] Reset Sector</span>
+        <span>[ESC] Menu</span>
         <span>[M] Audio</span>
       </div>
     </div>

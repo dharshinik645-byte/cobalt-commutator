@@ -1,5 +1,5 @@
 :root {
-  --bg-void: #05080f;
+  --bg-void: #04070e;
   --bg-steel: #0c1320;
   --border-metal: #1f2e47;
   --cobalt-bright: #38bdf8;
@@ -7,7 +7,6 @@
   --cobalt-glow: rgba(56, 189, 248, 0.35);
   --text-main: #e2e8f0;
   --text-dim: #64748b;
-  --amber-warn: #f59e0b;
 }
 
 * {
@@ -29,13 +28,16 @@ body {
 }
 
 .viewport {
+  width: 100%;
+  max-width: 960px;
+  padding: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
 }
 
 .cabinet {
+  width: 100%;
   background: linear-gradient(165deg, #131d2e 0%, #090e18 100%);
   border: 2px solid var(--border-metal);
   border-radius: 10px;
@@ -50,12 +52,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 10px;
   padding: 0 4px;
 }
 
 .cabinet-header h1 {
-  font-size: 16px;
+  font-size: clamp(13px, 2vw, 16px);
   letter-spacing: 3px;
   color: var(--cobalt-bright);
   text-shadow: 0 0 12px var(--cobalt-glow);
@@ -65,6 +68,30 @@ body {
   font-size: 11px;
   color: var(--text-dim);
   letter-spacing: 1px;
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hud-btn {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid #263957;
+  color: var(--cobalt-bright);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  letter-spacing: 1px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.hud-btn:hover {
+  border-color: var(--cobalt-bright);
+  box-shadow: 0 0 10px var(--cobalt-glow);
 }
 
 .status-led {
@@ -81,14 +108,17 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 8px #34d399;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
 }
 
+/* Responsive 900x560 container preserving exact aspect ratio */
 .canvas-frame {
   position: relative;
-  width: 900px;
-  height: 560px;
+  width: 100%;
+  max-width: 900px;
+  aspect-ratio: 900 / 560;
+  margin: 0 auto;
   border: 2px solid #263957;
   border-radius: 6px;
   overflow: hidden;
@@ -100,17 +130,219 @@ body {
 
 #gameCanvas {
   display: block;
-  width: 900px;
-  height: 560px;
+  width: 100%;
+  height: 100%;
   cursor: pointer;
+}
+
+/* Futuristic Menu Overlays */
+.ui-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(6, 12, 24, 0.72) 0%, rgba(3, 6, 12, 0.92) 100%);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.98);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.ui-screen.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.menu-panel {
+  width: min(440px, 90%);
+  padding: 28px 26px;
+  background: linear-gradient(170deg, rgba(14, 24, 42, 0.94), rgba(7, 12, 22, 0.96));
+  border: 1px solid #264166;
+  border-radius: 8px;
+  text-align: center;
+  box-shadow:
+    0 0 40px rgba(2, 132, 199, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.menu-panel.wide {
+  width: min(640px, 92%);
+}
+
+.protocol-tag {
+  font-size: 10px;
+  letter-spacing: 2.2px;
+  color: var(--cobalt-bright);
+  opacity: 0.85;
+  margin-bottom: 8px;
+}
+
+.menu-title {
+  font-size: clamp(26px, 4vw, 36px);
+  letter-spacing: 4px;
+  color: #f8fafc;
+  text-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+}
+
+.menu-subtitle {
+  font-size: 12px;
+  letter-spacing: 4px;
+  color: #94a3b8;
+  margin-top: 4px;
+  margin-bottom: 24px;
+}
+
+.panel-heading {
+  font-size: 18px;
+  letter-spacing: 3px;
+  color: #f8fafc;
+  margin-bottom: 18px;
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sim-btn {
+  width: 100%;
+  padding: 11px 16px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid #284268;
+  border-radius: 5px;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 2px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: transform 0.15s ease, border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.sim-btn:hover {
+  border-color: var(--cobalt-bright);
+  background: rgba(20, 35, 60, 0.95);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+  transform: translateY(-1px);
+}
+
+.sim-btn.primary {
+  background: linear-gradient(90deg, #0369a1, #0284c7);
+  border-color: #38bdf8;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.sim-btn.primary:hover {
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.5);
+}
+
+.sim-btn.subtle {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.btn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #bae6fd;
+  box-shadow: 0 0 8px #bae6fd;
+}
+
+/* Sector Grid */
+.sector-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.sector-card {
+  padding: 12px;
+  background: rgba(11, 20, 36, 0.9);
+  border: 1px solid #243b5e;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-main);
+  font-family: inherit;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+
+.sector-card:hover {
+  border-color: var(--cobalt-bright);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+  transform: translateY(-1px);
+}
+
+.sector-card .sec-id {
+  font-size: 11px;
+  color: var(--cobalt-bright);
+  letter-spacing: 1.5px;
+}
+
+.sector-card .sec-name {
+  font-size: 13px;
+  margin-top: 4px;
+  color: #f1f5f9;
+}
+
+/* Instructions Grid */
+.instructions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.inst-card {
+  padding: 12px;
+  background: rgba(11, 20, 36, 0.85);
+  border: 1px solid #1e324d;
+  border-radius: 6px;
+}
+
+.inst-key {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--cobalt-bright);
+  letter-spacing: 1.2px;
+  margin-bottom: 6px;
+}
+
+.inst-card p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #cbd5e1;
 }
 
 .cabinet-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 8px;
   margin-top: 10px;
   padding: 0 6px;
   font-size: 11px;
   color: var(--text-dim);
   letter-spacing: 0.8px;
+}
+
+@media (max-width: 640px) {
+  .badge {
+    display: none;
+  }
+  .sector-grid,
+  .instructions-grid {
+    grid-template-columns: 1fr;
+  }
 }

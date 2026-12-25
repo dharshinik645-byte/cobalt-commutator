@@ -10,27 +10,27 @@ const CANVAS_HEIGHT = 560;
 
 const GAME_STATES = {
   TITLE: "TITLE",
+  LEVEL_SELECT: "LEVEL_SELECT",
+  INSTRUCTIONS: "INSTRUCTIONS",
   PLAYING: "PLAYING",
   SECTOR_CLEAR: "SECTOR_CLEAR",
   GAME_OVER: "GAME_OVER",
   VICTORY: "VICTORY"
 };
 
-// Directions: 0 = North, 1 = East, 2 = South, 3 = West
 const DIR = { N: 0, E: 1, S: 2, W: 3 };
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
 
-// Tile types and their base connection masks (at rotation 0)
 const TILE_TYPES = {
   EMPTY: "EMPTY",
-  STRAIGHT: "STRAIGHT",   // N-S
-  CORNER: "CORNER",       // N-E
-  TEE: "TEE",             // N-E-S
-  CROSS: "CROSS",         // N-E-S-W
-  CORE: "CORE",           // Power source (fixed or rotatable)
-  EXTRACTOR: "EXTRACTOR", // Cobalt drill target
-  FAULT: "FAULT"          // Short-circuit hazard
+  STRAIGHT: "STRAIGHT",
+  CORNER: "CORNER",
+  TEE: "TEE",
+  CROSS: "CROSS",
+  CORE: "CORE",
+  EXTRACTOR: "EXTRACTOR",
+  FAULT: "FAULT"
 };
 
 const BASE_MASKS = {
@@ -44,7 +44,6 @@ const BASE_MASKS = {
   FAULT: [DIR.N, DIR.E, DIR.S, DIR.W]
 };
 
-// Handcrafted deep-crust mine sectors (7 cols x 5 rows)
 const SECTORS = [
   {
     name: "SECTOR 01 // PRIMARY SHAFT",
@@ -100,7 +99,6 @@ const SECTORS = [
   }
 ];
 
-// Global game state object
 const state = {
   canvas: null,
   ctx: null,
@@ -121,6 +119,7 @@ const state = {
   faultTriggered: false,
   pulsePhase: 0,
   particles: [],
+  ambientArcs: [],
   audioEnabled: true,
   audioCtx: null,
   lastTimestamp: 0
@@ -134,12 +133,49 @@ function initGame() {
   state.canvas = document.getElementById("gameCanvas");
   state.ctx = state.canvas.getContext("2d");
 
+  initAmbientArcs();
+  buildSectorMenu();
   setupInput();
   loadSector(0);
   setGameState(GAME_STATES.TITLE);
 
   state.lastTimestamp = performance.now();
   requestAnimationFrame(gameLoop);
+}
+
+function initAmbientArcs() {
+  state.ambientArcs = [];
+  for (let i = 0; i < 14; i++) {
+    state.ambientArcs.push({
+      x: Math.random() * CANVAS_WIDTH,
+      y: Math.random() * CANVAS_HEIGHT,
+      vx: (Math.random() - 0.5) * 28,
+      vy: -12 - Math.random() * 24,
+      len: 20 + Math.random() * 45,
+      alpha: 0.15 + Math.random() * 0.35
+    });
+  }
+}
+
+function buildSectorMenu() {
+  const grid = document.getElementById("sectorGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+
+  SECTORS.forEach((sector, idx) => {
+    const [secId, secName] = sector.name.split(" // ");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sector-card";
+    btn.innerHTML = `<div class="sec-id">${secId}</div><div class="sec-name">${secName}</div>`;
+    btn.addEventListener("click", () => {
+      state.score = 0;
+      loadSector(idx);
+      setGameState(GAME_STATES.PLAYING);
+      playTone(540, 0.08, "triangle");
+    });
+    grid.appendChild(btn);
+  });
 }
 
 function loadSector(index) {
@@ -152,7 +188,6 @@ function loadSector(index) {
   state.faultTriggered = false;
   state.particles = [];
 
-  // Center the grid inside the 900x560 canvas (leaving room for top HUD)
   const boardW = state.cols * state.tileSize;
   const boardH = state.rows * state.tileSize;
   state.boardX = Math.floor((CANVAS_WIDTH - boardW) / 2);
@@ -168,7 +203,6 @@ function loadSector(index) {
     state.grid.push(row);
   }
 
-  // Scramble rotatable conduit tiles so player has to solve the circuit
   scrambleConduits();
   traceCircuit();
 }
@@ -222,6 +256,15 @@ function scrambleConduits() {
 
 function setGameState(newState) {
   state.gameState = newState;
+
+  const mainMenu = document.getElementById("mainMenu");
+  const levelMenu = document.getElementById("levelSelectMenu");
+  const instMenu = document.getElementById("instructionsMenu");
+
+  if (mainMenu) mainMenu.classList.toggle("active", newState === GAME_STATES.TITLE);
+  if (levelMenu) levelMenu.classList.toggle("active", newState === GAME_STATES.LEVEL_SELECT);
+  if (instMenu) instMenu.classList.toggle("active", newState === GAME_STATES.INSTRUCTIONS);
+
   const led = document.getElementById("statusLed");
   if (!led) return;
 
@@ -255,6 +298,16 @@ function advanceSector() {
   }
 }
 
+function toggleAudio() {
+  state.audioEnabled = !state.audioEnabled;
+  const label = state.audioEnabled ? "ON" : "OFF";
+  const hudBtn = document.getElementById("soundToggleBtn");
+  const menuBtn = document.getElementById("menuSoundBtn");
+  if (hudBtn) hudBtn.textContent = `AUDIO: ${label}`;
+  if (menuBtn) menuBtn.textContent = `SOUND: ${label}`;
+  if (state.audioEnabled) playTone(580, 0.06, "sine");
+}
+
 /* ==========================================================================
    3. INPUT HANDLING
    ========================================================================== */
@@ -264,6 +317,26 @@ function setupInput() {
   state.canvas.addEventListener("mousemove", handlePointerMove);
   state.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   window.addEventListener("keydown", handleKeyDown);
+
+  document.getElementById("playBtn")?.addEventListener("click", startNewGame);
+  document.getElementById("levelSelectBtn")?.addEventListener("click", () => {
+    setGameState(GAME_STATES.LEVEL_SELECT);
+    playTone(440, 0.05, "sine");
+  });
+  document.getElementById("instructionsBtn")?.addEventListener("click", () => {
+    setGameState(GAME_STATES.INSTRUCTIONS);
+    playTone(440, 0.05, "sine");
+  });
+  document.getElementById("backFromLevelsBtn")?.addEventListener("click", () => {
+    setGameState(GAME_STATES.TITLE);
+    playTone(360, 0.05, "sine");
+  });
+  document.getElementById("backFromInstBtn")?.addEventListener("click", () => {
+    setGameState(GAME_STATES.TITLE);
+    playTone(360, 0.05, "sine");
+  });
+  document.getElementById("soundToggleBtn")?.addEventListener("click", toggleAudio);
+  document.getElementById("menuSoundBtn")?.addEventListener("click", toggleAudio);
 }
 
 function getCanvasCoords(e) {
@@ -287,10 +360,6 @@ function handlePointerMove(e) {
 }
 
 function handlePointerDown(e) {
-  if (state.gameState === GAME_STATES.TITLE) {
-    startNewGame();
-    return;
-  }
   if (state.gameState === GAME_STATES.SECTOR_CLEAR) {
     advanceSector();
     return;
@@ -314,7 +383,7 @@ function handlePointerDown(e) {
     return;
   }
 
-  const delta = e.button === 2 ? 3 : 1; // Right-click CCW, Left-click CW
+  const delta = e.button === 2 ? 3 : 1;
   tile.rotation = (tile.rotation + delta) % 4;
   playTone(340 + tile.rotation * 35, 0.05, "square");
 
@@ -334,10 +403,11 @@ function handleKeyDown(e) {
     loadSector(state.sectorIndex);
     playTone(260, 0.08, "triangle");
   } else if (key === "m") {
-    state.audioEnabled = !state.audioEnabled;
+    toggleAudio();
+  } else if (key === "escape") {
+    setGameState(GAME_STATES.TITLE);
   } else if (key === " " || key === "enter") {
-    if (state.gameState === GAME_STATES.TITLE) startNewGame();
-    else if (state.gameState === GAME_STATES.SECTOR_CLEAR) advanceSector();
+    if (state.gameState === GAME_STATES.SECTOR_CLEAR) advanceSector();
     else if (state.gameState === GAME_STATES.GAME_OVER || state.gameState === GAME_STATES.VICTORY) {
       startNewGame();
     }
@@ -361,7 +431,18 @@ function gameLoop(timestamp) {
 function update(dt) {
   state.pulsePhase += dt * 4.2;
 
-  // Smoothly animate tile rotation
+  // Update ambient cobalt electrical arcs
+  for (const arc of state.ambientArcs) {
+    arc.x += arc.vx * dt;
+    arc.y += arc.vy * dt;
+    if (arc.y < -60) {
+      arc.y = CANVAS_HEIGHT + 40;
+      arc.x = Math.random() * CANVAS_WIDTH;
+    }
+    if (arc.x < 0) arc.x = CANVAS_WIDTH;
+    if (arc.x > CANVAS_WIDTH) arc.x = 0;
+  }
+
   for (let r = 0; r < state.rows; r++) {
     for (let c = 0; c < state.cols; c++) {
       const tile = state.grid[r][c];
@@ -503,15 +584,26 @@ function render() {
   renderBackground(ctx);
   renderBoard(ctx);
   renderParticles(ctx);
-  renderHUD(ctx);
 
-  if (state.gameState !== GAME_STATES.PLAYING) {
+  if (
+    state.gameState === GAME_STATES.PLAYING ||
+    state.gameState === GAME_STATES.SECTOR_CLEAR ||
+    state.gameState === GAME_STATES.GAME_OVER ||
+    state.gameState === GAME_STATES.VICTORY
+  ) {
+    renderHUD(ctx);
+  }
+
+  if (
+    state.gameState === GAME_STATES.SECTOR_CLEAR ||
+    state.gameState === GAME_STATES.GAME_OVER ||
+    state.gameState === GAME_STATES.VICTORY
+  ) {
     renderOverlay(ctx);
   }
 }
 
 function renderBackground(ctx) {
-  // Deep-crust dark metallic gradient
   const grad = ctx.createRadialGradient(
     CANVAS_WIDTH / 2,
     CANVAS_HEIGHT / 2,
@@ -525,7 +617,6 @@ function renderBackground(ctx) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  // Subtle industrial blueprint grid
   ctx.strokeStyle = "rgba(56, 189, 248, 0.045)";
   ctx.lineWidth = 1;
   for (let x = 0; x < CANVAS_WIDTH; x += 30) {
@@ -540,13 +631,22 @@ function renderBackground(ctx) {
     ctx.lineTo(CANVAS_WIDTH, y);
     ctx.stroke();
   }
+
+  // Animated cobalt electrical arcs
+  ctx.lineWidth = 1.5;
+  for (const arc of state.ambientArcs) {
+    ctx.strokeStyle = `rgba(56, 189, 248, ${arc.alpha})`;
+    ctx.beginPath();
+    ctx.moveTo(arc.x, arc.y);
+    ctx.lineTo(arc.x + Math.sin(state.pulsePhase + arc.y * 0.02) * 8, arc.y - arc.len);
+    ctx.stroke();
+  }
 }
 
 function renderBoard(ctx) {
   const boardW = state.cols * state.tileSize;
   const boardH = state.rows * state.tileSize;
 
-  // Metallic plate behind grid
   ctx.fillStyle = "#080f1c";
   ctx.strokeStyle = "#1e324d";
   ctx.lineWidth = 2;
@@ -572,7 +672,6 @@ function renderTile(ctx, tile) {
     state.hoverCell.col === tile.col &&
     state.hoverCell.row === tile.row;
 
-  // Tile metallic cell background
   ctx.fillStyle = isHovered && tile.rotatable ? "#122138" : "#0b1424";
   ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
   ctx.strokeStyle = isHovered && tile.rotatable ? "#38bdf8" : "#182840";
@@ -609,7 +708,6 @@ function renderTile(ctx, tile) {
     ctx.stroke();
   }
 
-  // Center node hardware
   ctx.shadowBlur = 0;
   if (tile.type === TILE_TYPES.CORE) {
     ctx.fillStyle = "#0284c7";
@@ -700,13 +798,10 @@ function renderOverlay(ctx) {
   ctx.fillStyle = "#38bdf8";
   ctx.font = "bold 34px Consolas, monospace";
 
-  let title = "COBALT CIRCUIT";
-  let subtitle = "DEEP-CRUST PROTOCOL // CLICK OR PRESS SPACE TO INITIALIZE";
+  let title = "SECTOR STABILIZED";
+  let subtitle = "ALL COBALT EXTRACTORS ONLINE // CLICK OR PRESS SPACE FOR NEXT SECTOR";
 
-  if (state.gameState === GAME_STATES.SECTOR_CLEAR) {
-    title = "SECTOR STABILIZED";
-    subtitle = "ALL COBALT EXTRACTORS ONLINE // CLICK OR PRESS SPACE FOR NEXT SECTOR";
-  } else if (state.gameState === GAME_STATES.GAME_OVER) {
+  if (state.gameState === GAME_STATES.GAME_OVER) {
     ctx.fillStyle = "#f87171";
     title = "CORE MELTDOWN";
     subtitle = `FINAL SCORE: ${state.score} // CLICK OR PRESS SPACE TO RETRY`;
