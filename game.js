@@ -290,6 +290,7 @@ const state = {
   wasContinuityBroken: false,
   survivalTarget: 20,
   survivalProgress: 0,
+  tutorialStep: 0,
   statusBanner: { text: "", color: "#38bdf8", timer: 0 },
   dcEdges: [],
   dcParticles: [],
@@ -407,6 +408,7 @@ function loadSector(index) {
   state.stability = 100;
   state.energy = 100;
   state.survivalProgress = 0;
+  state.tutorialStep = 0;
   state.wasContinuityBroken = false;
   state.statusBanner = { text: "", color: "#38bdf8", timer: 0 };
   state.faultTriggered = false;
@@ -429,6 +431,9 @@ function loadSector(index) {
 
   scrambleConduits();
   traceCircuit();
+  if (state.sectorIndex === 0 && state.tutorialStep === 0 && state.extractorsOnline === state.extractorsTotal) {
+    state.tutorialStep = 1;
+  }
 }
 
 function createTileFromCode(code, col, row) {
@@ -659,6 +664,9 @@ function handlePointerDown(e) {
   state.empPulses.push(new EMPPulse(cx, cy, "#38bdf8", 65));
 
   traceCircuit();
+  if (state.sectorIndex === 0 && state.tutorialStep === 0 && state.extractorsOnline === state.extractorsTotal) {
+    state.tutorialStep = 1;
+  }
 }
 
 function flipBrushContact(id) {
@@ -673,6 +681,9 @@ function flipBrushContact(id) {
     new EMPPulse(sw.x + sw.w / 2, sw.y + sw.h / 2, sw.active ? "#38bdf8" : "#f97316", 55)
   );
   traceCircuit();
+  if (state.sectorIndex === 0 && state.tutorialStep === 0 && state.extractorsOnline === state.extractorsTotal) {
+    state.tutorialStep = 1;
+  }
 }
 
 function handleKeyDown(e) {
@@ -1487,20 +1498,42 @@ function renderLevel1Hints(ctx) {
     progY + 15
   );
 
-  // Bottom control tip
-  ctx.fillStyle = "rgba(11, 20, 36, 0.88)";
-  ctx.strokeStyle = "#38bdf8";
-  ctx.lineWidth = 1;
-  ctx.fillRect(CANVAS_WIDTH / 2 - 230, CANVAS_HEIGHT - 44, 460, 28);
-  ctx.strokeRect(CANVAS_WIDTH / 2 - 230, CANVAS_HEIGHT - 44, 460, 28);
+  // Interactive tutorial highlights & contextual instructions (fade out after 5s of sustained flow)
+  if (state.survivalProgress < 5) {
+    const pulse = 0.55 + Math.sin(state.pulsePhase * 1.5) * 0.45;
+    let tutMsg = "STEP 1/3: CLICK THE ROTOR CONDUITS TO ALIGN THE COMMUTATOR CIRCUIT";
 
-  ctx.fillStyle = "#bae6fd";
-  ctx.font = "12px Consolas, monospace";
-  ctx.fillText(
-    "TIP: CLICK ROTORS TO ALIGN CIRCUIT  |  KEYS [1] & [2] FLIP BRUSHES",
-    CANVAS_WIDTH / 2,
-    CANVAS_HEIGHT - 26
-  );
+    if (state.tutorialStep === 0) {
+      // Highlight rotatable conduits in row 2
+      ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(state.boardX + 2 * state.tileSize + 4, state.boardY + 2 * state.tileSize + 4, state.tileSize * 3 - 8, state.tileSize - 8);
+    } else if (state.tutorialStep === 1) {
+      tutMsg = "STEP 2/3: PRESS [1] OR [2] (OR CLICK A BRUSH) TO TEST BRUSH SWITCHING";
+      ctx.strokeStyle = `rgba(249, 115, 22, ${pulse})`;
+      ctx.lineWidth = 3;
+      for (const sw of state.brushContacts) {
+        ctx.strokeRect(sw.x - 4, sw.y - 4, sw.w + 8, sw.h + 8);
+      }
+    } else {
+      tutMsg = "STEP 3/3: KEEP BOTH BRUSHES [ON] TO SUSTAIN DC CONTINUITY FOR 20s";
+      ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
+      ctx.lineWidth = 3;
+      for (const sw of state.brushContacts) {
+        if (!sw.active) ctx.strokeRect(sw.x - 4, sw.y - 4, sw.w + 8, sw.h + 8);
+      }
+    }
+
+    ctx.fillStyle = "rgba(11, 20, 36, 0.9)";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1;
+    ctx.fillRect(CANVAS_WIDTH / 2 - 270, CANVAS_HEIGHT - 44, 540, 28);
+    ctx.strokeRect(CANVAS_WIDTH / 2 - 270, CANVAS_HEIGHT - 44, 540, 28);
+
+    ctx.fillStyle = "#bae6fd";
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillText(tutMsg, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 26);
+  }
 
   // Continuity established / interrupted feedback banner
   if (state.statusBanner.timer > 0) {
