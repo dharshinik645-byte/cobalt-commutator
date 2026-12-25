@@ -147,6 +147,41 @@ class CommutatorNode extends ElectricalComponent {
   }
 }
 
+class OreTremor {
+  constructor(x, y, vx, vy, radius = 34) {
+    this.x = x;
+    this.y = y;
+    this.vx = vx;
+    this.vy = vy;
+    this.radius = radius;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+
+  update(dt) {
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.phase += dt * 6;
+
+    if (this.x < 60 || this.x > CANVAS_WIDTH - 60) this.vx *= -1;
+    if (this.y < 80 || this.y > CANVAS_HEIGHT - 40) this.vy *= -1;
+  }
+
+  render(ctx) {
+    ctx.save();
+    ctx.strokeStyle = "#f97316";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "#f97316";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius + Math.sin(this.phase) * 4, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(249, 115, 22, 0.22)";
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 class EMPPulse {
   constructor(x, y, color = "#38bdf8", maxRadius = 110) {
     this.x = x;
@@ -299,6 +334,8 @@ const state = {
   rotorSpeed: 0.9,
   particles: [],
   empPulses: [],
+  oreTremors: [],
+  tremorHazardActive: false,
   tremor: new MagneticTremor(),
   hud: new GameHUD(),
   ambientArcs: [],
@@ -412,6 +449,12 @@ function loadSector(index) {
   state.wasContinuityBroken = false;
   state.statusBanner = { text: "", color: "#38bdf8", timer: 0 };
   state.faultTriggered = false;
+  state.tremorHazardActive = false;
+  state.oreTremors = [];
+  if (index >= 1) {
+    state.oreTremors.push(new OreTremor(140, 160, 85, 55, 30));
+    state.oreTremors.push(new OreTremor(CANVAS_WIDTH - 140, 420, -75, -60, 34));
+  }
   state.particles = [];
 
   const boardW = state.cols * state.tileSize;
@@ -768,6 +811,18 @@ function update(dt) {
 
   state.empPulses = state.empPulses.filter((emp) => emp.update(dt));
   state.tremor.update(dt);
+  state.tremorHazardActive = false;
+  const commX = CANVAS_WIDTH / 2;
+  const commY = CANVAS_HEIGHT / 2 + 28;
+  for (const t of state.oreTremors) {
+    t.update(dt);
+    const dist = Math.hypot(t.x - commX, t.y - commY);
+    if (dist < 228 + t.radius && !state.continuityBroken) {
+      state.tremorHazardActive = true;
+      state.tremor.trigger(3.2);
+      if (Math.random() < 0.35) spawnSparks(t.x, t.y, "#f97316", 3);
+    }
+  }
   for (const sw of state.brushContacts) {
     const targetOffset = sw.active ? 0 : 12;
     sw.slideOffset += (targetOffset - sw.slideOffset) * Math.min(1, dt * 18);
@@ -778,9 +833,9 @@ function update(dt) {
   if (state.gameState !== GAME_STATES.PLAYING) return;
 
   state.timeLeft -= dt;
-  if (state.faultTriggered) {
-    state.stability = Math.max(0, state.stability - dt * 18);
-    state.energy = Math.max(0, state.energy - dt * 16);
+  if (state.faultTriggered || state.tremorHazardActive) {
+    state.stability = Math.max(0, state.stability - dt * 16);
+    state.energy = Math.max(0, state.energy - dt * 14);
   } else if (state.continuityBroken) {
     state.stability = Math.max(0, state.stability - dt * 6);
     state.energy = Math.max(0, state.energy - dt * 12);
@@ -987,6 +1042,7 @@ function render() {
   renderBoard(ctx);
   renderDCParticles(ctx);
   renderBrushSwitches(ctx);
+  for (const t of state.oreTremors) t.render(ctx);
   for (const emp of state.empPulses) emp.render(ctx);
   renderParticles(ctx);
 
@@ -1001,8 +1057,20 @@ function render() {
 
   if (
     state.gameState === GAME_STATES.PLAYING &&
-    state.continuityBroken
+    state.tremorHazardActive
   ) {
+    ctx.save();
+    ctx.fillStyle = "rgba(124, 45, 18, 0.88)";
+    ctx.strokeStyle = "#f97316";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(CANVAS_WIDTH / 2 - 175, 92, 350, 24);
+    ctx.strokeRect(CANVAS_WIDTH / 2 - 175, 92, 350, 24);
+    ctx.fillStyle = "#fed7aa";
+    ctx.font = "bold 11px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("WARNING: MAGNETIC TREMOR INTERFERENCE", CANVAS_WIDTH / 2, 108);
+    ctx.restore();
+  }
     renderInterruptionWarning(ctx);
   }
 
