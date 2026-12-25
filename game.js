@@ -60,7 +60,7 @@ const SECTORS = [
     ]
   },
   {
-    name: "SECTOR 02 // DUAL-VEIN JUNCTION",
+    name: "SECTOR 02 // MAGNETIC OVERLOAD",
     timeLimit: 85,
     cols: 7,
     rows: 5,
@@ -1071,6 +1071,11 @@ function renderBackground(ctx) {
   // Metallic platforms flanking the circuit board
   renderPlatforms(ctx);
 
+  // Level 2+ Magnetic Overload environmental intensity
+  if (state.sectorIndex >= 1) {
+    renderMagneticOverloadEnv(ctx);
+  }
+
   // Animated cobalt electrical arcs
   ctx.lineWidth = 1.5;
   for (const arc of state.ambientArcs) {
@@ -1090,6 +1095,42 @@ function renderBackground(ctx) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+}
+
+function renderMagneticOverloadEnv(ctx) {
+  const flash = 0.4 + 0.6 * Math.abs(Math.sin(state.pulsePhase * 1.4));
+
+  // Flashing amber/red warning lights on upper machinery
+  const lightXs = [82, 102, CANVAS_WIDTH - 102, CANVAS_WIDTH - 82];
+  for (const lx of lightXs) {
+    ctx.save();
+    ctx.fillStyle = `rgba(249, 115, 22, ${flash})`;
+    ctx.shadowColor = "#f97316";
+    ctx.shadowBlur = 12 * flash;
+    ctx.beginPath();
+    ctx.arc(lx, 72, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Animated oscillating mining drill pistons
+  const pistonOffset = Math.sin(state.pulsePhase * 2.2) * 8;
+  ctx.fillStyle = "#334155";
+  ctx.strokeStyle = "#f97316";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(88, 445 + pistonOffset, 16, 24);
+  ctx.strokeRect(88, 445 + pistonOffset, 16, 24);
+  ctx.fillRect(CANVAS_WIDTH - 104, 445 - pistonOffset, 16, 24);
+  ctx.strokeRect(CANVAS_WIDTH - 104, 445 - pistonOffset, 16, 24);
+
+  // Unstable underground energy aura
+  ctx.save();
+  ctx.strokeStyle = `rgba(249, 115, 22, ${0.12 + flash * 0.14})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, 242 + Math.sin(state.pulsePhase) * 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function renderRockWalls(ctx) {
