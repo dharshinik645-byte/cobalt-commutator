@@ -263,6 +263,7 @@ const state = {
   extractorsTotal: 0,
   faultTriggered: false,
   pulsePhase: 0,
+  rotorAngle: 0,
   particles: [],
   empPulses: [],
   tremor: new MagneticTremor(),
@@ -680,6 +681,8 @@ function gameLoop(timestamp) {
 
 function update(dt) {
   state.pulsePhase += dt * 4.2;
+  const rotorSpeed = state.faultTriggered ? 2.4 : 0.9;
+  state.rotorAngle = (state.rotorAngle + dt * rotorSpeed) % (Math.PI * 2);
 
   // Update ambient cobalt electrical arcs
   for (const arc of state.ambientArcs) {
@@ -853,6 +856,7 @@ function render() {
   ctx.translate(state.tremor.offsetX, state.tremor.offsetY);
 
   renderBackground(ctx);
+  renderCommutatorAssembly(ctx);
   renderBoard(ctx);
   renderBrushSwitches(ctx);
   for (const emp of state.empPulses) emp.render(ctx);
@@ -1046,6 +1050,105 @@ function renderPlatforms(ctx) {
     ctx.fillRect(46, y, 14, 3);
     ctx.fillRect(CANVAS_WIDTH - 60, y, 14, 3);
   }
+}
+
+function renderCommutatorAssembly(ctx) {
+  const cx = CANVAS_WIDTH / 2;
+  const cy = CANVAS_HEIGHT / 2 + 28;
+  const outerR = 228;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Connecting high-voltage wires from brush housings to outer terminals
+  const wirePairs = [
+    [-outerR - 60, -24, -outerR - 14, -10, state.brushContacts[0].active],
+    [outerR + 60, 24, outerR + 14, 10, state.brushContacts[1].active]
+  ];
+  for (const [x1, y1, x2, y2, active] of wirePairs) {
+    ctx.strokeStyle = active ? "#0284c7" : "#475569";
+    ctx.lineWidth = 5;
+    ctx.shadowColor = active ? "#38bdf8" : "transparent";
+    ctx.shadowBlur = active ? 10 : 0;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.bezierCurveTo(x1 * 0.85, y1 + 25, x2 * 1.05, y2 - 15, x2, y2);
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+
+  // Outer cobalt-alloy stator housing
+  const statorGrad = ctx.createRadialGradient(0, 0, outerR - 36, 0, 0, outerR);
+  statorGrad.addColorStop(0, "#0b1526");
+  statorGrad.addColorStop(0.75, "#162944");
+  statorGrad.addColorStop(1, "#0a1220");
+  ctx.fillStyle = statorGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#29466b";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Rotating metallic rotor & segmented copper contact rings
+  ctx.save();
+  ctx.rotate(state.rotorAngle);
+
+  const segments = 16;
+  const ringR = outerR - 14;
+  for (let i = 0; i < segments; i++) {
+    const a0 = (i * Math.PI * 2) / segments;
+    const a1 = a0 + (Math.PI * 2) / segments - 0.06;
+    const copperGrad = ctx.createLinearGradient(
+      Math.cos(a0) * ringR,
+      Math.sin(a0) * ringR,
+      Math.cos(a1) * ringR,
+      Math.sin(a1) * ringR
+    );
+    copperGrad.addColorStop(0, "#b45309");
+    copperGrad.addColorStop(0.5, "#f59e0b");
+    copperGrad.addColorStop(1, "#92400e");
+
+    ctx.strokeStyle = copperGrad;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, a0, a1);
+    ctx.stroke();
+  }
+
+  // Rotor radial spokes & bolts
+  ctx.strokeStyle = "#1e3a5f";
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * (ringR - 12), Math.sin(a) * (ringR - 12));
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Two spring-loaded brush contacts & electrical terminals
+  const brushes = [
+    { side: -1, active: state.brushContacts[0].active },
+    { side: 1, active: state.brushContacts[1].active }
+  ];
+  for (const b of brushes) {
+    const bx = b.side * (ringR + (b.active ? 2 : 12));
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = b.active ? "#38bdf8" : "#f97316";
+    ctx.lineWidth = 2;
+    ctx.fillRect(bx - 10, -14, 20, 28);
+    ctx.strokeRect(bx - 10, -14, 20, 28);
+
+    // Terminal post
+    ctx.fillStyle = b.active ? "#38bdf8" : "#f97316";
+    ctx.beginPath();
+    ctx.arc(b.side * (outerR + 14), b.side * 10, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
 }
 
 function renderBoard(ctx) {
