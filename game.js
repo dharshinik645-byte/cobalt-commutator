@@ -1111,6 +1111,7 @@ function render() {
   for (const t of state.oreTremors) t.render(ctx);
   for (const emp of state.empPulses) emp.render(ctx);
   renderParticles(ctx);
+  renderEnvironmentalLighting(ctx);
 
   ctx.restore();
 
@@ -1672,14 +1673,15 @@ function renderBrushSwitches(ctx) {
 
 function renderDCParticles(ctx) {
   ctx.save();
+  ctx.globalCompositeOperation = "lighter";
   ctx.fillStyle = "#bae6fd";
   ctx.shadowColor = "#38bdf8";
-  ctx.shadowBlur = 8;
+  ctx.shadowBlur = 10;
   for (const p of state.dcParticles) {
     const x = p.edge.x1 + (p.edge.x2 - p.edge.x1) * p.t;
     const y = p.edge.y1 + (p.edge.y2 - p.edge.y1) * p.t;
     ctx.beginPath();
-    ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+    ctx.arc(x, y, 3.4, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -1803,13 +1805,31 @@ function renderInterruptionWarning(ctx) {
   ctx.restore();
 }
 
+function renderEnvironmentalLighting(ctx) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const cx = CANVAS_WIDTH / 2;
+  const cy = CANVAS_HEIGHT / 2 + 28;
+  const lightGrad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 280);
+  const color = state.tremorHazardActive || state.faultTriggered
+    ? "rgba(249, 115, 22, 0.09)"
+    : "rgba(56, 189, 248, 0.09)";
+  lightGrad.addColorStop(0, color);
+  lightGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = lightGrad;
+  ctx.fillRect(0, 54, CANVAS_WIDTH, CANVAS_HEIGHT - 54);
+  ctx.restore();
+}
+
 function renderParticles(ctx) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
   for (const p of state.particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
     ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
   }
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 function renderHUD(ctx) {
