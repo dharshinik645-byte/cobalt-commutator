@@ -375,6 +375,9 @@ const state = {
   rockRight: [],
   audioEnabled: true,
   audioCtx: null,
+  ambienceOsc: null,
+  ambienceGain: null,
+  warnSoundCooldown: 0,
   lastTimestamp: 0
 };
 
@@ -605,6 +608,7 @@ function toggleAudio() {
   const menuBtn = document.getElementById("menuSoundBtn");
   if (hudBtn) hudBtn.textContent = `AUDIO: ${label}`;
   if (menuBtn) menuBtn.textContent = `SOUND: ${label}`;
+  updateAmbience();
   if (state.audioEnabled) playTone(580, 0.06, "sine");
 }
 
@@ -884,6 +888,12 @@ function update(dt) {
   } else {
     state.stability = Math.min(100, state.stability + dt * 8);
     state.energy = Math.min(100, state.energy + dt * 7);
+  }
+
+  if (state.warnSoundCooldown > 0) state.warnSoundCooldown -= dt;
+  if (state.energy < 25 && state.warnSoundCooldown <= 0) {
+    state.warnSoundCooldown = 1.6;
+    playTone(420, 0.08, "square");
   }
 
   if (state.timeLeft <= 0 || state.stability <= 0 || state.energy <= 0) {
@@ -1925,6 +1935,26 @@ function renderOverlay(ctx) {
    6. SYNTHESIZED AUDIO
    ========================================================================== */
 
+function updateAmbience() {
+  if (!state.audioCtx) return;
+  if (state.audioEnabled && state.gameState === GAME_STATES.PLAYING) {
+    if (!state.ambienceOsc) {
+      state.ambienceOsc = state.audioCtx.createOscillator();
+      state.ambienceGain = state.audioCtx.createGain();
+      state.ambienceOsc.type = "triangle";
+      state.ambienceOsc.frequency.setValueAtTime(55, state.audioCtx.currentTime);
+      state.ambienceGain.gain.setValueAtTime(0.025, state.audioCtx.currentTime);
+      state.ambienceOsc.connect(state.ambienceGain);
+      state.ambienceGain.connect(state.audioCtx.destination);
+      state.ambienceOsc.start();
+    } else {
+      state.ambienceGain.gain.setValueAtTime(0.025, state.audioCtx.currentTime);
+    }
+  } else if (state.ambienceGain) {
+    state.ambienceGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
+  }
+}
+
 function playTone(freq, duration, type) {
   if (!state.audioEnabled) return;
   try {
@@ -1942,6 +1972,7 @@ function playTone(freq, duration, type) {
     gain.connect(state.audioCtx.destination);
     osc.start();
     osc.stop(state.audioCtx.currentTime + duration);
+    updateAmbience();
   } catch {
     // Ignore audio errors if blocked by browser autoplay policy
   }
