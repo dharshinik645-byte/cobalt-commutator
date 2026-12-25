@@ -1139,7 +1139,7 @@ function updateParticles(dt) {
    ========================================================================== */
 
 function render() {
-
+  lll
   const ctx = state.ctx;
   ctx.save();
   ctx.translate(state.tremor.offsetX, state.tremor.offsetY);
@@ -2014,3 +2014,4 @@ function renderLevel1Hints(ctx) {
     }
 
     window.addEventListener("DOMContentLoaded", initGame);
+
