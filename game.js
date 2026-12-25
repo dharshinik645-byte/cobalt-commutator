@@ -262,6 +262,9 @@ const state = {
   extractorsOnline: 0,
   extractorsTotal: 0,
   faultTriggered: false,
+  continuityBroken: false,
+  dcEdges: [],
+  dcParticles: [],
   pulsePhase: 0,
   rotorAngle: 0,
   particles: [],
@@ -720,6 +723,7 @@ function update(dt) {
     const targetOffset = sw.active ? 0 : 12;
     sw.slideOffset += (targetOffset - sw.slideOffset) * Math.min(1, dt * 18);
   }
+  updateDCParticles(dt);
   updateParticles(dt);
 
   if (state.gameState !== GAME_STATES.PLAYING) return;
@@ -759,6 +763,11 @@ function traceCircuit() {
   let totalExtractors = 0;
   let onlineExtractors = 0;
   state.faultTriggered = false;
+  state.dcEdges = [];
+
+  const brushesEngaged =
+    state.brushContacts[0].active && state.brushContacts[1].active;
+  state.continuityBroken = !brushesEngaged;
 
   const queue = [];
   for (let r = 0; r < state.rows; r++) {
@@ -767,7 +776,7 @@ function traceCircuit() {
       tile.powered = false;
       tile.overloaded = false;
       if (tile.type === TILE_TYPES.EXTRACTOR) totalExtractors++;
-      if (tile.type === TILE_TYPES.CORE) {
+      if (tile.type === TILE_TYPES.CORE && brushesEngaged) {
         tile.powered = true;
         queue.push(tile);
       }
@@ -776,7 +785,7 @@ function traceCircuit() {
 
   while (queue.length > 0) {
     const curr = queue.shift();
-    const conns = getTileConnections(curr);
+    const conns = curr.getConnections();
 
     for (const dir of conns) {
       const nc = curr.col + DX[dir];
@@ -785,10 +794,17 @@ function traceCircuit() {
 
       const neighbor = state.grid[nr][nc];
       const oppositeDir = (dir + 2) % 4;
-      const neighborConns = getTileConnections(neighbor);
+      const neighborConns = neighbor.getConnections();
 
       if (neighborConns.includes(oppositeDir) && !neighbor.powered) {
         neighbor.powered = true;
+        state.dcEdges.push({
+          x1: state.boardX + curr.col * state.tileSize + state.tileSize / 2,
+          y1: state.boardY + curr.row * state.tileSize + state.tileSize / 2,
+          x2: state.boardX + nc * state.tileSize + state.tileSize / 2,
+          y2: state.boardY + nr * state.tileSize + state.tileSize / 2
+        });
+
         if (neighbor.type === TILE_TYPES.FAULT) {
           neighbor.overloaded = true;
           state.faultTriggered = true;
@@ -820,6 +836,26 @@ function traceCircuit() {
 
   state.extractorsTotal = totalExtractors;
   state.extractorsOnline = onlineExtractors;
+}
+
+function updateDCParticles(dt) {
+  if (state.continuityBroken || state.dcEdges.length === 0) {
+    state.dcParticles = [];
+    return;
+  }
+
+  if (state.dcParticles.length < state.dcEdges.length * 2 && Math.random() < 0.35) {
+    const edge = state.dcEdges[Math.floor(Math.random() * state.dcEdges.length)];
+    state.dcParticles.push({ edge, t: 0 });
+  }
+
+  for (let i = state.dcParticles.length - 1; i >= 0; i--) {
+    const p = state.dcParticles[i];
+    p.t += dt * 1.9;
+    if (p.t >= 1) {
+      state.dcParticles.splice(i, 1);
+    }
+  }
 }
 
 function spawnSparks(x, y, color, count) {
@@ -862,11 +898,19 @@ function render() {
   renderBackground(ctx);
   renderCommutatorAssembly(ctx);
   renderBoard(ctx);
+  renderDCParticles(ctx);
   renderBrushSwitches(ctx);
   for (const emp of state.empPulses) emp.render(ctx);
   renderParticles(ctx);
 
   ctx.restore();
+
+  if (
+    state.gameState === GAME_STATES.PLAYING &&
+    state.continuityBroken
+  ) {
+    renderInterruptionWarning(ctx);
+  }
 
   if (
     state.gameState === GAME_STATES.PLAYING ||
@@ -1284,6 +1328,40 @@ function renderBrushSwitches(ctx) {
     ctx.fillText(sw.active ? "ON" : "OFF", sw.x + sw.w / 2 + 6, sw.y + 33);
     ctx.restore();
   }
+}
+
+function renderDCParticles(ctx) {
+  ctx.save();
+  ctx.fillStyle = "#bae6fd";
+  ctx.shadowColor = "#38bdf8";
+  ctx.shadowBlur = 8;
+  for (const p of state.dcParticles) {
+    const x = p.edge.x1 + (p.edge.x2 - p.edge.x1) * p.t;
+    const y = p.edge.y1 + (p.edge.y2 - p.edge.y1) * p.t;
+    ctx.beginPath();
+    ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function renderInterruptionWarning(ctx) {
+  ctx.save();
+  ctx.fillStyle = "rgba(127, 29, 29, 0.85)";
+  ctx.strokeStyle = "#f97316";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(CANVAS_WIDTH / 2 - 190, 62, 380, 26);
+  ctx.strokeRect(CANVAS_WIDTH / 2 - 190, 62, 380, 26);
+
+  ctx.fillStyle = "#fed7aa";
+  ctx.font = "bold 12px Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(
+    "WARNING: DC CONTINUITY BROKEN — ENGAGE BOTH BRUSHES [1 & 2]",
+    CANVAS_WIDTH / 2,
+    79
+  );
+  ctx.restore();
 }
 
 function renderParticles(ctx) {
