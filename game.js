@@ -287,6 +287,10 @@ const state = {
   extractorsTotal: 0,
   faultTriggered: false,
   continuityBroken: false,
+  wasContinuityBroken: false,
+  survivalTarget: 20,
+  survivalProgress: 0,
+  statusBanner: { text: "", color: "#38bdf8", timer: 0 },
   dcEdges: [],
   dcParticles: [],
   pulsePhase: 0,
@@ -402,6 +406,9 @@ function loadSector(index) {
   state.timeLeft = sector.timeLimit;
   state.stability = 100;
   state.energy = 100;
+  state.survivalProgress = 0;
+  state.wasContinuityBroken = false;
+  state.statusBanner = { text: "", color: "#38bdf8", timer: 0 };
   state.faultTriggered = false;
   state.particles = [];
 
@@ -778,15 +785,30 @@ function update(dt) {
     return;
   }
 
+  if (state.statusBanner.timer > 0) {
+    state.statusBanner.timer = Math.max(0, state.statusBanner.timer - dt);
+  }
+
   if (
     state.extractorsTotal > 0 &&
     state.extractorsOnline === state.extractorsTotal &&
-    !state.faultTriggered
+    !state.faultTriggered &&
+    !state.continuityBroken
   ) {
-    const timeBonus = Math.round(state.timeLeft * 15);
-    state.score += 500 + timeBonus;
-    setGameState(GAME_STATES.LEVEL_COMPLETE);
-    playTone(740, 0.15, "sine");
+    if (state.sectorIndex === 0) {
+      state.survivalProgress += dt;
+      if (state.survivalProgress >= state.survivalTarget) {
+        const timeBonus = Math.round(state.timeLeft * 15);
+        state.score += 500 + timeBonus;
+        setGameState(GAME_STATES.LEVEL_COMPLETE);
+        playTone(740, 0.15, "sine");
+      }
+    } else {
+      const timeBonus = Math.round(state.timeLeft * 15);
+      state.score += 500 + timeBonus;
+      setGameState(GAME_STATES.LEVEL_COMPLETE);
+      playTone(740, 0.15, "sine");
+    }
   }
 }
 
@@ -804,6 +826,17 @@ function traceCircuit() {
   const brushesEngaged =
     state.brushContacts[0].active && state.brushContacts[1].active;
   state.continuityBroken = !brushesEngaged;
+
+  if (state.gameState === GAME_STATES.PLAYING && state.continuityBroken !== state.wasContinuityBroken) {
+    state.wasContinuityBroken = state.continuityBroken;
+    if (state.continuityBroken) {
+      state.statusBanner = { text: "DC FLOW INTERRUPTED", color: "#f97316", timer: 1.8 };
+      playTone(210, 0.1, "sawtooth");
+    } else {
+      state.statusBanner = { text: "DC FLOW ESTABLISHED", color: "#38bdf8", timer: 1.8 };
+      playTone(680, 0.1, "sine");
+    }
+  }
 
   const queue = [];
   for (let r = 0; r < state.rows; r++) {
@@ -1431,6 +1464,30 @@ function renderDCParticles(ctx) {
 
 function renderLevel1Hints(ctx) {
   ctx.save();
+  // 20-second survival progress indicator
+  const progW = 280;
+  const progX = CANVAS_WIDTH / 2 - progW / 2;
+  const progY = 64;
+  const ratio = Math.min(1, state.survivalProgress / state.survivalTarget);
+
+  ctx.fillStyle = "rgba(8, 15, 28, 0.9)";
+  ctx.fillRect(progX, progY, progW, 22);
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(progX + 2, progY + 2, (progW - 4) * ratio, 18);
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(progX, progY, progW, 22);
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "bold 11px Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(
+    `SUSTAIN DC FLOW: ${state.survivalProgress.toFixed(1)}s / ${state.survivalTarget}s`,
+    CANVAS_WIDTH / 2,
+    progY + 15
+  );
+
+  // Bottom control tip
   ctx.fillStyle = "rgba(11, 20, 36, 0.88)";
   ctx.strokeStyle = "#38bdf8";
   ctx.lineWidth = 1;
@@ -1439,12 +1496,19 @@ function renderLevel1Hints(ctx) {
 
   ctx.fillStyle = "#bae6fd";
   ctx.font = "12px Consolas, monospace";
-  ctx.textAlign = "center";
   ctx.fillText(
     "TIP: CLICK ROTORS TO ALIGN CIRCUIT  |  KEYS [1] & [2] FLIP BRUSHES",
     CANVAS_WIDTH / 2,
     CANVAS_HEIGHT - 26
   );
+
+  // Continuity established / interrupted feedback banner
+  if (state.statusBanner.timer > 0) {
+    ctx.globalAlpha = Math.min(1, state.statusBanner.timer);
+    ctx.fillStyle = state.statusBanner.color;
+    ctx.font = "bold 14px Consolas, monospace";
+    ctx.fillText(state.statusBanner.text, CANVAS_WIDTH / 2, 108);
+  }
   ctx.restore();
 }
 
