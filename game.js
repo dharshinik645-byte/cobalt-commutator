@@ -957,25 +957,25 @@ function update(dt) {
       playTone(180, 0.2, "sawtooth");
     }
   }
-    state.statusBanner.timer = Math.max(0, state.statusBanner.timer - dt);
-  }
+  state.statusBanner.timer = Math.max(0, state.statusBanner.timer - dt);
+}
 
-  if (
-    state.extractorsTotal > 0 &&
-    state.extractorsOnline === state.extractorsTotal &&
-    !state.faultTriggered &&
-    !state.continuityBroken
-  ) {
-    if (state.survivalTarget > 0) {
-      state.survivalProgress += dt;
-      state.score += dt * 25;
-      if (state.survivalProgress >= state.survivalTarget) {
-        completeSector();
-      }
-    } else {
+if (
+  state.extractorsTotal > 0 &&
+  state.extractorsOnline === state.extractorsTotal &&
+  !state.faultTriggered &&
+  !state.continuityBroken
+) {
+  if (state.survivalTarget > 0) {
+    state.survivalProgress += dt;
+    state.score += dt * 25;
+    if (state.survivalProgress >= state.survivalTarget) {
       completeSector();
     }
+  } else {
+    completeSector();
   }
+}
 }
 
 function completeSector() {
@@ -1139,6 +1139,7 @@ function updateParticles(dt) {
    ========================================================================== */
 
 function render() {
+
   const ctx = state.ctx;
   ctx.save();
   ctx.translate(state.tremor.offsetX, state.tremor.offsetY);
@@ -1191,44 +1192,44 @@ function render() {
     ctx.fillText(`EMP SURGE IN ${state.empCooldown.toFixed(1)}s`, CANVAS_WIDTH / 2, 136);
     ctx.restore();
   }
-    ctx.save();
-    ctx.fillStyle = "rgba(124, 45, 18, 0.88)";
-    ctx.strokeStyle = "#f97316";
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(CANVAS_WIDTH / 2 - 175, 92, 350, 24);
-    ctx.strokeRect(CANVAS_WIDTH / 2 - 175, 92, 350, 24);
-    ctx.fillStyle = "#fed7aa";
-    ctx.font = "bold 11px Consolas, monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("WARNING: MAGNETIC TREMOR INTERFERENCE", CANVAS_WIDTH / 2, 108);
-    ctx.restore();
-  }
+  ctx.save();
+  ctx.fillStyle = "rgba(124, 45, 18, 0.88)";
+  ctx.strokeStyle = "#f97316";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(CANVAS_WIDTH / 2 - 175, 92, 350, 24);
+  ctx.strokeRect(CANVAS_WIDTH / 2 - 175, 92, 350, 24);
+  ctx.fillStyle = "#fed7aa";
+  ctx.font = "bold 11px Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("WARNING: MAGNETIC TREMOR INTERFERENCE", CANVAS_WIDTH / 2, 108);
+  ctx.restore();
+}
 
-  if (
-    state.gameState === GAME_STATES.PLAYING &&
-    state.continuityBroken
-  ) {
-    renderInterruptionWarning(ctx);
-  }
+if (
+  state.gameState === GAME_STATES.PLAYING &&
+  state.continuityBroken
+) {
+  renderInterruptionWarning(ctx);
+}
 
-  if (
-    state.gameState === GAME_STATES.PLAYING ||
-    state.gameState === GAME_STATES.PAUSED ||
-    state.gameState === GAME_STATES.LEVEL_COMPLETE ||
-    state.gameState === GAME_STATES.GAME_OVER ||
-    state.gameState === GAME_STATES.VICTORY
-  ) {
-    state.hud.render(ctx, state);
-  }
+if (
+  state.gameState === GAME_STATES.PLAYING ||
+  state.gameState === GAME_STATES.PAUSED ||
+  state.gameState === GAME_STATES.LEVEL_COMPLETE ||
+  state.gameState === GAME_STATES.GAME_OVER ||
+  state.gameState === GAME_STATES.VICTORY
+) {
+  state.hud.render(ctx, state);
+}
 
-  if (
-    state.gameState === GAME_STATES.PAUSED ||
-    state.gameState === GAME_STATES.LEVEL_COMPLETE ||
-    state.gameState === GAME_STATES.GAME_OVER ||
-    state.gameState === GAME_STATES.VICTORY
-  ) {
-    renderOverlay(ctx);
-  }
+if (
+  state.gameState === GAME_STATES.PAUSED ||
+  state.gameState === GAME_STATES.LEVEL_COMPLETE ||
+  state.gameState === GAME_STATES.GAME_OVER ||
+  state.gameState === GAME_STATES.VICTORY
+) {
+  renderOverlay(ctx);
+}
 }
 
 function renderBackground(ctx) {
@@ -1820,196 +1821,196 @@ function renderLevel1Hints(ctx) {
       state.empPulses.push(
         new EMPPulse(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, "#38bdf8", 320)
       );
-  // Continuity established / interrupted feedback banner
-  if (state.statusBanner.timer > 0) {
-    ctx.globalAlpha = Math.min(1, state.statusBanner.timer);
-    ctx.fillStyle = state.statusBanner.color;
-    ctx.font = "bold 14px Consolas, monospace";
-    ctx.fillText(state.statusBanner.text, CANVAS_WIDTH / 2, 108);
-  }
-  ctx.restore();
-}
-
-function renderInterruptionWarning(ctx) {
-  ctx.save();
-  ctx.fillStyle = "rgba(127, 29, 29, 0.85)";
-  ctx.strokeStyle = "#f97316";
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(CANVAS_WIDTH / 2 - 190, 62, 380, 26);
-  ctx.strokeRect(CANVAS_WIDTH / 2 - 190, 62, 380, 26);
-
-  ctx.fillStyle = "#fed7aa";
-  ctx.font = "bold 12px Consolas, monospace";
-  ctx.textAlign = "center";
-  ctx.fillText(
-    "WARNING: DC CONTINUITY BROKEN — ENGAGE BOTH BRUSHES [1 & 2]",
-    CANVAS_WIDTH / 2,
-    79
-  );
-  ctx.restore();
-}
-
-function renderEnvironmentalLighting(ctx) {
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  const cx = CANVAS_WIDTH / 2;
-  const cy = CANVAS_HEIGHT / 2 + 28;
-  const lightGrad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 280);
-  const color = state.tremorHazardActive || state.faultTriggered
-    ? "rgba(249, 115, 22, 0.09)"
-    : "rgba(56, 189, 248, 0.09)";
-  lightGrad.addColorStop(0, color);
-  lightGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = lightGrad;
-  ctx.fillRect(0, 54, CANVAS_WIDTH, CANVAS_HEIGHT - 54);
-  ctx.restore();
-}
-
-function renderParticles(ctx) {
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (const p of state.particles) {
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-    ctx.fillStyle = p.color;
-    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
-  }
-  ctx.restore();
-}
-
-function renderHUD(ctx) {
-  const sector = SECTORS[state.sectorIndex];
-
-  ctx.fillStyle = "rgba(8, 15, 28, 0.9)";
-  ctx.fillRect(0, 0, CANVAS_WIDTH, 54);
-  ctx.strokeStyle = "#1e324d";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(0, 54);
-  ctx.lineTo(CANVAS_WIDTH, 54);
-  ctx.stroke();
-
-  ctx.font = "bold 14px Consolas, monospace";
-  ctx.fillStyle = "#38bdf8";
-  ctx.textAlign = "left";
-  ctx.fillText(sector.name, 20, 32);
-
-  ctx.textAlign = "center";
-  ctx.fillStyle = state.extractorsOnline === state.extractorsTotal ? "#34d399" : "#e2e8f0";
-  ctx.fillText(
-    `EXTRACTORS: ${state.extractorsOnline}/${state.extractorsTotal}`,
-    420,
-    32
-  );
-
-  ctx.fillStyle = state.faultTriggered ? "#f87171" : "#38bdf8";
-  ctx.fillText(`STABILITY: ${Math.ceil(state.stability)}%`, 610, 32);
-
-  ctx.textAlign = "right";
-  ctx.fillStyle = state.timeLeft < 15 ? "#f59e0b" : "#e2e8f0";
-  ctx.fillText(
-    `TIME: ${Math.ceil(state.timeLeft)}s  |  SCORE: ${state.score}`,
-    CANVAS_WIDTH - 20,
-    32
-  );
-}
-
-function renderOverlay(ctx) {
-  ctx.fillStyle = "rgba(4, 7, 13, 0.85)";
-  ctx.fillRect(0, 54, CANVAS_WIDTH, CANVAS_HEIGHT - 54);
-
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#38bdf8";
-  ctx.font = "bold 32px Consolas, monospace";
-
-  let title = "SECTOR STABILIZED";
-  let stats = `ENERGY: ${Math.ceil(state.energy)}%  |  STABILITY: ${Math.ceil(state.stability)}%  |  SCORE: ${state.score}`;
-  let btnLabel = "CONTINUE TO NEXT SECTOR";
-  let accent = "#38bdf8";
-
-  if (state.gameState === GAME_STATES.PAUSED) {
-    title = "SIMULATION PAUSED";
-    stats = "PRESS P / ESC OR CLICK TO RESUME";
-    btnLabel = "RESUME SIMULATION";
-  } else if (state.gameState === GAME_STATES.GAME_OVER) {
-    accent = "#f87171";
-    title = state.energy <= 0 ? "ENERGY DEPLETED" : "CORE MELTDOWN";
-    stats = `FINAL SCORE: ${state.score}  |  STABILITY: ${Math.ceil(state.stability)}%`;
-    btnLabel = "RETRY SECTOR";
-  } else if (state.gameState === GAME_STATES.VICTORY) {
-    accent = "#34d399";
-    title = "PROTOCOL COMPLETE";
-    stats = `ALL SECTORS ONLINE  |  FINAL SCORE: ${state.score}`;
-    btnLabel = "REPLAY PROTOCOL";
-  }
-
-  ctx.fillStyle = accent;
-  ctx.fillText(title, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 36);
-
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "14px Consolas, monospace";
-  ctx.fillText(stats, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 4);
-
-  // Action button (CONTINUE / RETRY / RESUME)
-  const bw = 260;
-  const bh = 40;
-  const bx = CANVAS_WIDTH / 2 - bw / 2;
-  const by = CANVAS_HEIGHT / 2 + 32;
-  ctx.fillStyle = "rgba(14, 24, 42, 0.95)";
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 2;
-  ctx.fillRect(bx, by, bw, bh);
-  ctx.strokeRect(bx, by, bw, bh);
-
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "bold 13px Consolas, monospace";
-  ctx.fillText(btnLabel, CANVAS_WIDTH / 2, by + 25);
-}
-
-/* ==========================================================================
-   6. SYNTHESIZED AUDIO
-   ========================================================================== */
-
-function updateAmbience() {
-  if (!state.audioCtx) return;
-  if (state.audioEnabled && state.gameState === GAME_STATES.PLAYING) {
-    if (!state.ambienceOsc) {
-      state.ambienceOsc = state.audioCtx.createOscillator();
-      state.ambienceGain = state.audioCtx.createGain();
-      state.ambienceOsc.type = "triangle";
-      state.ambienceOsc.frequency.setValueAtTime(55, state.audioCtx.currentTime);
-      state.ambienceGain.gain.setValueAtTime(0.025, state.audioCtx.currentTime);
-      state.ambienceOsc.connect(state.ambienceGain);
-      state.ambienceGain.connect(state.audioCtx.destination);
-      state.ambienceOsc.start();
-    } else {
-      state.ambienceGain.gain.setValueAtTime(0.025, state.audioCtx.currentTime);
+      // Continuity established / interrupted feedback banner
+      if (state.statusBanner.timer > 0) {
+        ctx.globalAlpha = Math.min(1, state.statusBanner.timer);
+        ctx.fillStyle = state.statusBanner.color;
+        ctx.font = "bold 14px Consolas, monospace";
+        ctx.fillText(state.statusBanner.text, CANVAS_WIDTH / 2, 108);
+      }
+      ctx.restore();
     }
-  } else if (state.ambienceGain) {
-    state.ambienceGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
-  }
-}
 
-function playTone(freq, duration, type) {
-  if (!state.audioEnabled) return;
-  try {
-    if (!state.audioCtx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      state.audioCtx = new AudioCtx();
+    function renderInterruptionWarning(ctx) {
+      ctx.save();
+      ctx.fillStyle = "rgba(127, 29, 29, 0.85)";
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(CANVAS_WIDTH / 2 - 190, 62, 380, 26);
+      ctx.strokeRect(CANVAS_WIDTH / 2 - 190, 62, 380, 26);
+
+      ctx.fillStyle = "#fed7aa";
+      ctx.font = "bold 12px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        "WARNING: DC CONTINUITY BROKEN — ENGAGE BOTH BRUSHES [1 & 2]",
+        CANVAS_WIDTH / 2,
+        79
+      );
+      ctx.restore();
     }
-    const osc = state.audioCtx.createOscillator();
-    const gain = state.audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, state.audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.06, state.audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, state.audioCtx.currentTime + duration);
-    osc.connect(gain);
-    gain.connect(state.audioCtx.destination);
-    osc.start();
-    osc.stop(state.audioCtx.currentTime + duration);
-    updateAmbience();
-  } catch {
-    // Ignore audio errors if blocked by browser autoplay policy
-  }
-}
 
-window.addEventListener("DOMContentLoaded", initGame);
+    function renderEnvironmentalLighting(ctx) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const cx = CANVAS_WIDTH / 2;
+      const cy = CANVAS_HEIGHT / 2 + 28;
+      const lightGrad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 280);
+      const color = state.tremorHazardActive || state.faultTriggered
+        ? "rgba(249, 115, 22, 0.09)"
+        : "rgba(56, 189, 248, 0.09)";
+      lightGrad.addColorStop(0, color);
+      lightGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = lightGrad;
+      ctx.fillRect(0, 54, CANVAS_WIDTH, CANVAS_HEIGHT - 54);
+      ctx.restore();
+    }
+
+    function renderParticles(ctx) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (const p of state.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      }
+      ctx.restore();
+    }
+
+    function renderHUD(ctx) {
+      const sector = SECTORS[state.sectorIndex];
+
+      ctx.fillStyle = "rgba(8, 15, 28, 0.9)";
+      ctx.fillRect(0, 0, CANVAS_WIDTH, 54);
+      ctx.strokeStyle = "#1e324d";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 54);
+      ctx.lineTo(CANVAS_WIDTH, 54);
+      ctx.stroke();
+
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.fillStyle = "#38bdf8";
+      ctx.textAlign = "left";
+      ctx.fillText(sector.name, 20, 32);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = state.extractorsOnline === state.extractorsTotal ? "#34d399" : "#e2e8f0";
+      ctx.fillText(
+        `EXTRACTORS: ${state.extractorsOnline}/${state.extractorsTotal}`,
+        420,
+        32
+      );
+
+      ctx.fillStyle = state.faultTriggered ? "#f87171" : "#38bdf8";
+      ctx.fillText(`STABILITY: ${Math.ceil(state.stability)}%`, 610, 32);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = state.timeLeft < 15 ? "#f59e0b" : "#e2e8f0";
+      ctx.fillText(
+        `TIME: ${Math.ceil(state.timeLeft)}s  |  SCORE: ${state.score}`,
+        CANVAS_WIDTH - 20,
+        32
+      );
+    }
+
+    function renderOverlay(ctx) {
+      ctx.fillStyle = "rgba(4, 7, 13, 0.85)";
+      ctx.fillRect(0, 54, CANVAS_WIDTH, CANVAS_HEIGHT - 54);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 32px Consolas, monospace";
+
+      let title = "SECTOR STABILIZED";
+      let stats = `ENERGY: ${Math.ceil(state.energy)}%  |  STABILITY: ${Math.ceil(state.stability)}%  |  SCORE: ${state.score}`;
+      let btnLabel = "CONTINUE TO NEXT SECTOR";
+      let accent = "#38bdf8";
+
+      if (state.gameState === GAME_STATES.PAUSED) {
+        title = "SIMULATION PAUSED";
+        stats = "PRESS P / ESC OR CLICK TO RESUME";
+        btnLabel = "RESUME SIMULATION";
+      } else if (state.gameState === GAME_STATES.GAME_OVER) {
+        accent = "#f87171";
+        title = state.energy <= 0 ? "ENERGY DEPLETED" : "CORE MELTDOWN";
+        stats = `FINAL SCORE: ${state.score}  |  STABILITY: ${Math.ceil(state.stability)}%`;
+        btnLabel = "RETRY SECTOR";
+      } else if (state.gameState === GAME_STATES.VICTORY) {
+        accent = "#34d399";
+        title = "PROTOCOL COMPLETE";
+        stats = `ALL SECTORS ONLINE  |  FINAL SCORE: ${state.score}`;
+        btnLabel = "REPLAY PROTOCOL";
+      }
+
+      ctx.fillStyle = accent;
+      ctx.fillText(title, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 36);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "14px Consolas, monospace";
+      ctx.fillText(stats, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 4);
+
+      // Action button (CONTINUE / RETRY / RESUME)
+      const bw = 260;
+      const bh = 40;
+      const bx = CANVAS_WIDTH / 2 - bw / 2;
+      const by = CANVAS_HEIGHT / 2 + 32;
+      ctx.fillStyle = "rgba(14, 24, 42, 0.95)";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeRect(bx, by, bw, bh);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 13px Consolas, monospace";
+      ctx.fillText(btnLabel, CANVAS_WIDTH / 2, by + 25);
+    }
+
+    /* ==========================================================================
+       6. SYNTHESIZED AUDIO
+       ========================================================================== */
+
+    function updateAmbience() {
+      if (!state.audioCtx) return;
+      if (state.audioEnabled && state.gameState === GAME_STATES.PLAYING) {
+        if (!state.ambienceOsc) {
+          state.ambienceOsc = state.audioCtx.createOscillator();
+          state.ambienceGain = state.audioCtx.createGain();
+          state.ambienceOsc.type = "triangle";
+          state.ambienceOsc.frequency.setValueAtTime(55, state.audioCtx.currentTime);
+          state.ambienceGain.gain.setValueAtTime(0.025, state.audioCtx.currentTime);
+          state.ambienceOsc.connect(state.ambienceGain);
+          state.ambienceGain.connect(state.audioCtx.destination);
+          state.ambienceOsc.start();
+        } else {
+          state.ambienceGain.gain.setValueAtTime(0.025, state.audioCtx.currentTime);
+        }
+      } else if (state.ambienceGain) {
+        state.ambienceGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
+      }
+    }
+
+    function playTone(freq, duration, type) {
+      if (!state.audioEnabled) return;
+      try {
+        if (!state.audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          state.audioCtx = new AudioCtx();
+        }
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, state.audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.06, state.audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, state.audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(state.audioCtx.destination);
+        osc.start();
+        osc.stop(state.audioCtx.currentTime + duration);
+        updateAmbience();
+      } catch {
+        // Ignore audio errors if blocked by browser autoplay policy
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", initGame);
