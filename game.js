@@ -203,7 +203,7 @@ class GameHUD {
   render(ctx, simState) {
     const sector = SECTORS[simState.sectorIndex];
 
-    ctx.fillStyle = "rgba(8, 15, 28, 0.9)";
+    ctx.fillStyle = "rgba(8, 15, 28, 0.92)";
     ctx.fillRect(0, 0, CANVAS_WIDTH, 54);
     ctx.strokeStyle = "#1e324d";
     ctx.lineWidth = 1.5;
@@ -212,28 +212,51 @@ class GameHUD {
     ctx.lineTo(CANVAS_WIDTH, 54);
     ctx.stroke();
 
-    ctx.font = "bold 14px Consolas, monospace";
+    ctx.font = "bold 12px Consolas, monospace";
     ctx.fillStyle = "#38bdf8";
     ctx.textAlign = "left";
-    ctx.fillText(sector.name, 20, 32);
+    ctx.fillText(sector.name, 16, 22);
+
+    const dcOut = simState.continuityBroken ? "DC: 0V (OFF)" : "DC: 240V (ON)";
+    ctx.fillStyle = simState.continuityBroken ? "#f97316" : "#34d399";
+    ctx.fillText(
+      `${dcOut}  |  ROTOR: ${Math.round(simState.rotorSpeed * 60)} RPM`,
+      16,
+      42
+    );
 
     ctx.textAlign = "center";
     ctx.fillStyle =
       simState.extractorsOnline === simState.extractorsTotal ? "#34d399" : "#e2e8f0";
     ctx.fillText(
-      `EXTRACTORS: ${simState.extractorsOnline}/${simState.extractorsTotal}`,
-      420,
+      `EXT: ${simState.extractorsOnline}/${simState.extractorsTotal}  |  STAB: ${Math.ceil(simState.stability)}%`,
+      455,
       32
     );
 
-    ctx.fillStyle = simState.faultTriggered ? "#f87171" : "#38bdf8";
-    ctx.fillText(`STABILITY: ${Math.ceil(simState.stability)}%`, 610, 32);
+    // 0-100 Energy Meter
+    const barX = 595;
+    const barY = 18;
+    const barW = 110;
+    const barH = 16;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(barX, barY, barW, barH);
+    const energyRatio = Math.max(0, Math.min(1, simState.energy / 100));
+    ctx.fillStyle =
+      simState.energy > 50 ? "#38bdf8" : simState.energy > 25 ? "#f59e0b" : "#ef4444";
+    ctx.fillRect(barX + 2, barY + 2, (barW - 4) * energyRatio, barH - 4);
+    ctx.strokeStyle = "#334155";
+    ctx.strokeRect(barX, barY, barW, barH);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "bold 10px Consolas, monospace";
+    ctx.fillText(`ENERGY ${Math.ceil(simState.energy)}%`, barX + barW / 2, barY + 12);
 
     ctx.textAlign = "right";
+    ctx.font = "bold 12px Consolas, monospace";
     ctx.fillStyle = simState.timeLeft < 15 ? "#f59e0b" : "#e2e8f0";
     ctx.fillText(
-      `TIME: ${Math.ceil(simState.timeLeft)}s  |  SCORE: ${simState.score}`,
-      CANVAS_WIDTH - 20,
+      `TIME: ${Math.ceil(simState.timeLeft)}s | ${simState.score}`,
+      CANVAS_WIDTH - 16,
       32
     );
   }
@@ -258,6 +281,7 @@ const state = {
   ],
   timeLeft: 0,
   stability: 100,
+  energy: 100,
   score: 0,
   extractorsOnline: 0,
   extractorsTotal: 0,
@@ -377,6 +401,7 @@ function loadSector(index) {
   state.rows = sector.rows;
   state.timeLeft = sector.timeLimit;
   state.stability = 100;
+  state.energy = 100;
   state.faultTriggered = false;
   state.particles = [];
 
@@ -737,11 +762,16 @@ function update(dt) {
   state.timeLeft -= dt;
   if (state.faultTriggered) {
     state.stability = Math.max(0, state.stability - dt * 18);
+    state.energy = Math.max(0, state.energy - dt * 16);
+  } else if (state.continuityBroken) {
+    state.stability = Math.max(0, state.stability - dt * 6);
+    state.energy = Math.max(0, state.energy - dt * 12);
   } else {
     state.stability = Math.min(100, state.stability + dt * 8);
+    state.energy = Math.min(100, state.energy + dt * 7);
   }
 
-  if (state.timeLeft <= 0 || state.stability <= 0) {
+  if (state.timeLeft <= 0 || state.stability <= 0 || state.energy <= 0) {
     state.timeLeft = Math.max(0, state.timeLeft);
     setGameState(GAME_STATES.GAME_OVER);
     playTone(110, 0.3, "sawtooth");
