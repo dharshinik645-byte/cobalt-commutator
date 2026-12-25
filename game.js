@@ -263,42 +263,63 @@ class GameHUD {
   render(ctx, simState) {
     const sector = SECTORS[simState.sectorIndex];
 
-    ctx.fillStyle = "rgba(8, 15, 28, 0.92)";
-    ctx.fillRect(0, 0, CANVAS_WIDTH, 54);
+    ctx.fillStyle = "rgba(8, 15, 28, 0.94)";
+    ctx.fillRect(0, 0, CANVAS_WIDTH, 56);
     ctx.strokeStyle = "#1e324d";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(0, 54);
-    ctx.lineTo(CANVAS_WIDTH, 54);
+    ctx.moveTo(0, 56);
+    ctx.lineTo(CANVAS_WIDTH, 56);
     ctx.stroke();
 
-    ctx.font = "bold 12px Consolas, monospace";
-    ctx.fillStyle = "#38bdf8";
+    // Left column: Level progress, DC output, Brush 1 & 2 states
     ctx.textAlign = "left";
-    ctx.fillText(sector.name, 16, 22);
+    ctx.font = "bold 11px Consolas, monospace";
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillText(
+      `LVL ${simState.sectorIndex + 1}/${SECTORS.length} | ${sector.name.split(" // ")[1]}`,
+      14,
+      19
+    );
 
-    const dcOut = simState.continuityBroken ? "DC: 0V (OFF)" : "DC: 240V (ON)";
+    const dcText = simState.continuityBroken ? "DC: 0V OFF" : "DC: 240V ON";
     ctx.fillStyle = simState.continuityBroken ? "#f97316" : "#34d399";
-    ctx.fillText(
-      `${dcOut}  |  ROTOR: ${Math.round(simState.rotorSpeed * 60)} RPM`,
-      16,
-      42
-    );
+    ctx.fillText(dcText, 14, 36);
 
+    const b1Lock = simState.lockedBrushId === 1 && simState.lockTimer > 0;
+    const b2Lock = simState.lockedBrushId === 2 && simState.lockTimer > 0;
+    const b1 = b1Lock ? "B1:LCK" : simState.brushContacts[0].active ? "B1:ON" : "B1:OFF";
+    const b2 = b2Lock ? "B2:LCK" : simState.brushContacts[1].active ? "B2:ON" : "B2:OFF";
+    ctx.fillStyle = b1Lock || b2Lock ? "#f87171" : "#cbd5e1";
+    ctx.fillText(`${b1} ${b2}`, 102, 36);
+
+    // Center-left: Rotor speed, Stability %, Tremor & EMP status
     ctx.textAlign = "center";
-    ctx.fillStyle =
-      simState.extractorsOnline === simState.extractorsTotal ? "#34d399" : "#e2e8f0";
+    ctx.fillStyle = "#e2e8f0";
     ctx.fillText(
-      `EXT: ${simState.extractorsOnline}/${simState.extractorsTotal}  |  STAB: ${Math.ceil(simState.stability)}%`,
-      455,
-      32
+      `ROTOR: ${Math.round(simState.rotorSpeed * 60)} RPM  |  STAB: ${Math.ceil(simState.stability)}%`,
+      365,
+      19
     );
 
-    // 0-100 Energy Meter
-    const barX = 595;
-    const barY = 18;
-    const barW = 110;
-    const barH = 16;
+    const empText =
+      simState.sectorIndex >= 1 ? `EMP: ${simState.empCooldown.toFixed(1)}s` : "EMP: N/A";
+    ctx.fillStyle =
+      simState.sectorIndex >= 1 && simState.empCooldown <= 3 ? "#f59e0b" : "#94a3b8";
+    ctx.fillText(empText, 305, 36);
+
+    ctx.fillStyle = simState.tremorHazardActive ? "#f97316" : "#34d399";
+    ctx.fillText(
+      simState.tremorHazardActive ? "TREMOR: ACTIVE" : "TREMOR: CLEAR",
+      430,
+      36
+    );
+
+    // Center-right: 0-100 Energy Meter
+    const barX = 535;
+    const barY = 16;
+    const barW = 120;
+    const barH = 18;
     ctx.fillStyle = "#0f172a";
     ctx.fillRect(barX, barY, barW, barH);
     const energyRatio = Math.max(0, Math.min(1, simState.energy / 100));
@@ -307,18 +328,22 @@ class GameHUD {
     ctx.fillRect(barX + 2, barY + 2, (barW - 4) * energyRatio, barH - 4);
     ctx.strokeStyle = "#334155";
     ctx.strokeRect(barX, barY, barW, barH);
-    ctx.fillStyle = "#e2e8f0";
+    ctx.fillStyle = "#f8fafc";
     ctx.font = "bold 10px Consolas, monospace";
-    ctx.fillText(`ENERGY ${Math.ceil(simState.energy)}%`, barX + barW / 2, barY + 12);
+    ctx.fillText(`ENERGY ${Math.ceil(simState.energy)}%`, barX + barW / 2, barY + 13);
 
+    // Right column: Survival timer, Time left, Score
     ctx.textAlign = "right";
-    ctx.font = "bold 12px Consolas, monospace";
-    ctx.fillStyle = simState.timeLeft < 15 ? "#f59e0b" : "#e2e8f0";
-    ctx.fillText(
-      `TIME: ${Math.ceil(simState.timeLeft)}s | ${simState.score}`,
-      CANVAS_WIDTH - 16,
-      32
-    );
+    ctx.font = "bold 11px Consolas, monospace";
+    ctx.fillStyle = "#bae6fd";
+    const survText =
+      simState.survivalTarget > 0
+        ? `SURV: ${simState.survivalProgress.toFixed(1)}/${simState.survivalTarget}s`
+        : `EXT: ${simState.extractorsOnline}/${simState.extractorsTotal}`;
+    ctx.fillText(`${survText}  |  TIME: ${Math.ceil(simState.timeLeft)}s`, CANVAS_WIDTH - 14, 19);
+
+    ctx.fillStyle = "#34d399";
+    ctx.fillText(`SCORE: ${Math.round(simState.score)}`, CANVAS_WIDTH - 14, 36);
   }
 }
 
