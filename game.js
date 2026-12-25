@@ -9,11 +9,12 @@ const CANVAS_WIDTH = 900;
 const CANVAS_HEIGHT = 560;
 
 const GAME_STATES = {
-  TITLE: "TITLE",
+  MENU: "MENU",
   LEVEL_SELECT: "LEVEL_SELECT",
   INSTRUCTIONS: "INSTRUCTIONS",
   PLAYING: "PLAYING",
-  SECTOR_CLEAR: "SECTOR_CLEAR",
+  PAUSED: "PAUSED",
+  LEVEL_COMPLETE: "LEVEL_COMPLETE",
   GAME_OVER: "GAME_OVER",
   VICTORY: "VICTORY"
 };
@@ -99,10 +100,149 @@ const SECTORS = [
   }
 ];
 
+/* ==========================================================================
+   REUSABLE SIMULATION CLASSES
+   ========================================================================== */
+
+class ElectricalComponent {
+  constructor(col, row, type, rotation = 0) {
+    this.col = col;
+    this.row = row;
+    this.type = type;
+    this.rotation = rotation;
+    this.powered = false;
+    this.overloaded = false;
+    this.animAngle = rotation * (Math.PI / 2);
+  }
+
+  getConnections() {
+    const base = BASE_MASKS[this.type] || [];
+    return base.map((d) => (d + this.rotation) % 4);
+  }
+
+  update(dt) {
+    const targetAngle = this.rotation * (Math.PI / 2);
+    let diff = targetAngle - this.animAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    this.animAngle += diff * Math.min(1, dt * 16);
+  }
+}
+
+class RotorNode extends ElectricalComponent {
+  constructor(col, row, type, rotation = 0) {
+    super(col, row, type, rotation);
+    this.rotatable = true;
+  }
+
+  rotate(delta) {
+    this.rotation = (this.rotation + delta) % 4;
+  }
+}
+
+class CommutatorNode extends ElectricalComponent {
+  constructor(col, row, type, rotation = 0) {
+    super(col, row, type, rotation);
+    this.rotatable = false;
+  }
+}
+
+class EMPPulse {
+  constructor(x, y, color = "#38bdf8", maxRadius = 110) {
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    this.radius = 8;
+    this.maxRadius = maxRadius;
+    this.alpha = 0.85;
+  }
+
+  update(dt) {
+    this.radius += dt * 220;
+    this.alpha = Math.max(0, 0.85 * (1 - this.radius / this.maxRadius));
+    return this.radius < this.maxRadius;
+  }
+
+  render(ctx) {
+    ctx.save();
+    ctx.globalAlpha = this.alpha;
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+class MagneticTremor {
+  constructor() {
+    this.intensity = 0;
+    this.offsetX = 0;
+    this.offsetY = 0;
+  }
+
+  trigger(amount = 6) {
+    this.intensity = Math.max(this.intensity, amount);
+  }
+
+  update(dt) {
+    if (this.intensity > 0.1) {
+      this.offsetX = (Math.random() - 0.5) * 2 * this.intensity;
+      this.offsetY = (Math.random() - 0.5) * 2 * this.intensity;
+      this.intensity = Math.max(0, this.intensity - dt * 18);
+    } else {
+      this.intensity = 0;
+      this.offsetX = 0;
+      this.offsetY = 0;
+    }
+  }
+}
+
+class GameHUD {
+  render(ctx, simState) {
+    const sector = SECTORS[simState.sectorIndex];
+
+    ctx.fillStyle = "rgba(8, 15, 28, 0.9)";
+    ctx.fillRect(0, 0, CANVAS_WIDTH, 54);
+    ctx.strokeStyle = "#1e324d";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 54);
+    ctx.lineTo(CANVAS_WIDTH, 54);
+    ctx.stroke();
+
+    ctx.font = "bold 14px Consolas, monospace";
+    ctx.fillStyle = "#38bdf8";
+    ctx.textAlign = "left";
+    ctx.fillText(sector.name, 20, 32);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle =
+      simState.extractorsOnline === simState.extractorsTotal ? "#34d399" : "#e2e8f0";
+    ctx.fillText(
+      `EXTRACTORS: ${simState.extractorsOnline}/${simState.extractorsTotal}`,
+      420,
+      32
+    );
+
+    ctx.fillStyle = simState.faultTriggered ? "#f87171" : "#38bdf8";
+    ctx.fillText(`STABILITY: ${Math.ceil(simState.stability)}%`, 610, 32);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = simState.timeLeft < 15 ? "#f59e0b" : "#e2e8f0";
+    ctx.fillText(
+      `TIME: ${Math.ceil(simState.timeLeft)}s  |  SCORE: ${simState.score}`,
+      CANVAS_WIDTH - 20,
+      32
+    );
+  }
+}
+
 const state = {
   canvas: null,
   ctx: null,
-  gameState: GAME_STATES.TITLE,
+  gameState: GAME_STATES.MENU,
   sectorIndex: 0,
   grid: [],
   cols: 7,
@@ -119,6 +259,9 @@ const state = {
   faultTriggered: false,
   pulsePhase: 0,
   particles: [],
+  empPulses: [],
+  tremor: new MagneticTremor(),
+  hud: new GameHUD(),
   ambientArcs: [],
   dustMotes: [],
   oreDeposits: [],
@@ -142,7 +285,7 @@ function initGame() {
   buildSectorMenu();
   setupInput();
   loadSector(0);
-  setGameState(GAME_STATES.TITLE);
+  setGameState(GAME_STATES.MENU);
 
   state.lastTimestamp = performance.now();
   requestAnimationFrame(gameLoop);
@@ -259,21 +402,14 @@ function createTileFromCode(code, col, row) {
   else if (typeChar === "D") type = TILE_TYPES.EXTRACTOR;
   else if (typeChar === "F") type = TILE_TYPES.FAULT;
 
-  const rotatable =
+  const isRotor =
     type === TILE_TYPES.STRAIGHT ||
     type === TILE_TYPES.CORNER ||
     type === TILE_TYPES.TEE;
 
-  return {
-    col,
-    row,
-    type,
-    rotation: baseRot,
-    rotatable,
-    powered: false,
-    overloaded: false,
-    animAngle: baseRot * (Math.PI / 2)
-  };
+  return isRotor
+    ? new RotorNode(col, row, type, baseRot)
+    : new CommutatorNode(col, row, type, baseRot);
 }
 
 function scrambleConduits() {
@@ -300,7 +436,7 @@ function setGameState(newState) {
   const levelMenu = document.getElementById("levelSelectMenu");
   const instMenu = document.getElementById("instructionsMenu");
 
-  if (mainMenu) mainMenu.classList.toggle("active", newState === GAME_STATES.TITLE);
+  if (mainMenu) mainMenu.classList.toggle("active", newState === GAME_STATES.MENU);
   if (levelMenu) levelMenu.classList.toggle("active", newState === GAME_STATES.LEVEL_SELECT);
   if (instMenu) instMenu.classList.toggle("active", newState === GAME_STATES.INSTRUCTIONS);
 
@@ -367,11 +503,11 @@ function setupInput() {
     playTone(440, 0.05, "sine");
   });
   document.getElementById("backFromLevelsBtn")?.addEventListener("click", () => {
-    setGameState(GAME_STATES.TITLE);
+    setGameState(GAME_STATES.MENU);
     playTone(360, 0.05, "sine");
   });
   document.getElementById("backFromInstBtn")?.addEventListener("click", () => {
-    setGameState(GAME_STATES.TITLE);
+    setGameState(GAME_STATES.MENU);
     playTone(360, 0.05, "sine");
   });
   document.getElementById("soundToggleBtn")?.addEventListener("click", toggleAudio);
@@ -399,7 +535,11 @@ function handlePointerMove(e) {
 }
 
 function handlePointerDown(e) {
-  if (state.gameState === GAME_STATES.SECTOR_CLEAR) {
+  if (state.gameState === GAME_STATES.PAUSED) {
+    setGameState(GAME_STATES.PLAYING);
+    return;
+  }
+  if (state.gameState === GAME_STATES.LEVEL_COMPLETE) {
     advanceSector();
     return;
   }
@@ -423,15 +563,13 @@ function handlePointerDown(e) {
   }
 
   const delta = e.button === 2 ? 3 : 1;
-  tile.rotation = (tile.rotation + delta) % 4;
+  tile.rotate(delta);
   playTone(340 + tile.rotation * 35, 0.05, "square");
 
-  spawnSparks(
-    state.boardX + col * state.tileSize + state.tileSize / 2,
-    state.boardY + row * state.tileSize + state.tileSize / 2,
-    "#38bdf8",
-    6
-  );
+  const cx = state.boardX + col * state.tileSize + state.tileSize / 2;
+  const cy = state.boardY + row * state.tileSize + state.tileSize / 2;
+  spawnSparks(cx, cy, "#38bdf8", 6);
+  state.empPulses.push(new EMPPulse(cx, cy, "#38bdf8", 65));
 
   traceCircuit();
 }
@@ -443,10 +581,14 @@ function handleKeyDown(e) {
     playTone(260, 0.08, "triangle");
   } else if (key === "m") {
     toggleAudio();
+  } else if (key === "p") {
+    if (state.gameState === GAME_STATES.PLAYING) setGameState(GAME_STATES.PAUSED);
+    else if (state.gameState === GAME_STATES.PAUSED) setGameState(GAME_STATES.PLAYING);
   } else if (key === "escape") {
-    setGameState(GAME_STATES.TITLE);
+    if (state.gameState === GAME_STATES.PLAYING) setGameState(GAME_STATES.PAUSED);
+    else setGameState(GAME_STATES.MENU);
   } else if (key === " " || key === "enter") {
-    if (state.gameState === GAME_STATES.SECTOR_CLEAR) advanceSector();
+    if (state.gameState === GAME_STATES.LEVEL_COMPLETE) advanceSector();
     else if (state.gameState === GAME_STATES.GAME_OVER || state.gameState === GAME_STATES.VICTORY) {
       startNewGame();
     }
@@ -496,15 +638,12 @@ function update(dt) {
 
   for (let r = 0; r < state.rows; r++) {
     for (let c = 0; c < state.cols; c++) {
-      const tile = state.grid[r][c];
-      const targetAngle = tile.rotation * (Math.PI / 2);
-      let diff = targetAngle - tile.animAngle;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      tile.animAngle += diff * Math.min(1, dt * 16);
+      state.grid[r][c].update(dt);
     }
   }
 
+  state.empPulses = state.empPulses.filter((emp) => emp.update(dt));
+  state.tremor.update(dt);
   updateParticles(dt);
 
   if (state.gameState !== GAME_STATES.PLAYING) return;
@@ -530,7 +669,7 @@ function update(dt) {
   ) {
     const timeBonus = Math.round(state.timeLeft * 15);
     state.score += 500 + timeBonus;
-    setGameState(GAME_STATES.SECTOR_CLEAR);
+    setGameState(GAME_STATES.LEVEL_COMPLETE);
     playTone(740, 0.15, "sine");
   }
 }
@@ -577,6 +716,15 @@ function traceCircuit() {
         if (neighbor.type === TILE_TYPES.FAULT) {
           neighbor.overloaded = true;
           state.faultTriggered = true;
+          state.tremor.trigger(5);
+          state.empPulses.push(
+            new EMPPulse(
+              state.boardX + neighbor.col * state.tileSize + state.tileSize / 2,
+              state.boardY + neighbor.row * state.tileSize + state.tileSize / 2,
+              "#f97316",
+              95
+            )
+          );
           playTone(130, 0.12, "sawtooth");
         } else {
           queue.push(neighbor);
@@ -632,21 +780,29 @@ function updateParticles(dt) {
 
 function render() {
   const ctx = state.ctx;
+  ctx.save();
+  ctx.translate(state.tremor.offsetX, state.tremor.offsetY);
+
   renderBackground(ctx);
   renderBoard(ctx);
+  for (const emp of state.empPulses) emp.render(ctx);
   renderParticles(ctx);
+
+  ctx.restore();
 
   if (
     state.gameState === GAME_STATES.PLAYING ||
-    state.gameState === GAME_STATES.SECTOR_CLEAR ||
+    state.gameState === GAME_STATES.PAUSED ||
+    state.gameState === GAME_STATES.LEVEL_COMPLETE ||
     state.gameState === GAME_STATES.GAME_OVER ||
     state.gameState === GAME_STATES.VICTORY
   ) {
-    renderHUD(ctx);
+    state.hud.render(ctx, state);
   }
 
   if (
-    state.gameState === GAME_STATES.SECTOR_CLEAR ||
+    state.gameState === GAME_STATES.PAUSED ||
+    state.gameState === GAME_STATES.LEVEL_COMPLETE ||
     state.gameState === GAME_STATES.GAME_OVER ||
     state.gameState === GAME_STATES.VICTORY
   ) {
@@ -980,7 +1136,10 @@ function renderOverlay(ctx) {
   let title = "SECTOR STABILIZED";
   let subtitle = "ALL COBALT EXTRACTORS ONLINE // CLICK OR PRESS SPACE FOR NEXT SECTOR";
 
-  if (state.gameState === GAME_STATES.GAME_OVER) {
+  if (state.gameState === GAME_STATES.PAUSED) {
+    title = "SIMULATION PAUSED";
+    subtitle = "CLICK OR PRESS P / ESC TO RESUME";
+  } else if (state.gameState === GAME_STATES.GAME_OVER) {
     ctx.fillStyle = "#f87171";
     title = "CORE MELTDOWN";
     subtitle = `FINAL SCORE: ${state.score} // CLICK OR PRESS SPACE TO RETRY`;
