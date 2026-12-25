@@ -47,16 +47,16 @@ const BASE_MASKS = {
 
 const SECTORS = [
   {
-    name: "SECTOR 01 // PRIMARY SHAFT",
-    timeLimit: 75,
+    name: "SECTOR 01 // THE FIRST CONNECTION",
+    timeLimit: 90,
     cols: 7,
     rows: 5,
     layout: [
-      "E", "E", "C:1", "S:1", "C:2", "E", "E",
-      "E", "C:0", "T:0", "E", "S:0", "E", "E",
-      "K:0", "T:1", "X:0", "S:1", "T:3", "S:1", "D:0",
-      "E", "C:3", "S:0", "E", "C:0", "E", "E",
-      "E", "E", "C:0", "S:1", "T:2", "S:1", "D:0"
+      "E", "E", "E", "E", "E", "E", "E",
+      "E", "E", "E", "E", "E", "E", "E",
+      "E", "K:0", "S:1", "S:0", "S:1", "D:0", "E",
+      "E", "E", "E", "E", "E", "E", "E",
+      "E", "E", "E", "E", "E", "E", "E"
     ]
   },
   {
@@ -943,6 +943,13 @@ function render() {
 
   if (
     state.gameState === GAME_STATES.PLAYING &&
+    state.sectorIndex === 0
+  ) {
+    renderLevel1Hints(ctx);
+  }
+
+  if (
+    state.gameState === GAME_STATES.PLAYING &&
     state.continuityBroken
   ) {
     renderInterruptionWarning(ctx);
@@ -1419,6 +1426,25 @@ function renderDCParticles(ctx) {
     ctx.arc(x, y, 3.2, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
+}
+
+function renderLevel1Hints(ctx) {
+  ctx.save();
+  ctx.fillStyle = "rgba(11, 20, 36, 0.88)";
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 1;
+  ctx.fillRect(CANVAS_WIDTH / 2 - 230, CANVAS_HEIGHT - 44, 460, 28);
+  ctx.strokeRect(CANVAS_WIDTH / 2 - 230, CANVAS_HEIGHT - 44, 460, 28);
+
+  ctx.fillStyle = "#bae6fd";
+  ctx.font = "12px Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(
+    "TIP: CLICK ROTORS TO ALIGN CIRCUIT  |  KEYS [1] & [2] FLIP BRUSHES",
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT - 26
+  );
   ctx.restore();
 }
 
