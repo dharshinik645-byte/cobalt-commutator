@@ -336,6 +336,11 @@ const state = {
   empPulses: [],
   oreTremors: [],
   tremorHazardActive: false,
+  lastBrushId: 1,
+  lockedBrushId: null,
+  lockTimer: 0,
+  empCooldown: 12,
+  empFlashAlpha: 0,
   tremor: new MagneticTremor(),
   hud: new GameHUD(),
   ambientArcs: [],
@@ -450,6 +455,10 @@ function loadSector(index) {
   state.statusBanner = { text: "", color: "#38bdf8", timer: 0 };
   state.faultTriggered = false;
   state.tremorHazardActive = false;
+  state.lockedBrushId = null;
+  state.lockTimer = 0;
+  state.empCooldown = 12;
+  state.empFlashAlpha = 0;
   state.oreTremors = [];
   if (index >= 1) {
     state.oreTremors.push(new OreTremor(140, 160, 85, 55, 30));
@@ -714,9 +723,14 @@ function handlePointerDown(e) {
 
 function flipBrushContact(id) {
   if (state.gameState !== GAME_STATES.PLAYING) return;
+  if (state.lockedBrushId === id && state.lockTimer > 0) {
+    playTone(120, 0.08, "sawtooth");
+    return;
+  }
   const sw = state.brushContacts.find((b) => b.id === id);
   if (!sw) return;
 
+  state.lastBrushId = id;
   sw.active = !sw.active;
   playTone(sw.active ? 620 : 310, 0.07, "triangle");
   spawnSparks(sw.x + sw.w / 2, sw.y + sw.h / 2, sw.active ? "#38bdf8" : "#f97316", 8);
@@ -854,6 +868,28 @@ function update(dt) {
   }
 
   if (state.statusBanner.timer > 0) {
+    state.empFlashAlpha = Math.max(0, state.empFlashAlpha - dt * 2.5);
+  }
+
+  if (state.lockTimer > 0) {
+    state.lockTimer = Math.max(0, state.lockTimer - dt);
+    if (state.lockTimer === 0) state.lockedBrushId = null;
+  }
+
+  if (state.sectorIndex >= 1) {
+    state.empCooldown -= dt;
+    if (state.empCooldown <= 0) {
+      state.empCooldown = 14;
+      state.lockedBrushId = state.lastBrushId;
+      state.lockTimer = 4.5;
+      state.empFlashAlpha = 0.45;
+      state.tremor.trigger(6);
+      state.empPulses.push(
+        new EMPPulse(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, "#38bdf8", 320)
+      );
+      playTone(180, 0.2, "sawtooth");
+    }
+  }
     state.statusBanner.timer = Math.max(0, state.statusBanner.timer - dt);
   }
 
@@ -1055,10 +1091,28 @@ function render() {
     renderLevel1Hints(ctx);
   }
 
+  if (state.empFlashAlpha > 0) {
+    ctx.fillStyle = `rgba(56, 189, 248, ${state.empFlashAlpha})`;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  }
+
   if (
     state.gameState === GAME_STATES.PLAYING &&
-    state.tremorHazardActive
+    state.sectorIndex >= 1 &&
+    state.empCooldown <= 3.0
   ) {
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(CANVAS_WIDTH / 2 - 140, 120, 280, 24);
+    ctx.strokeRect(CANVAS_WIDTH / 2 - 140, 120, 280, 24);
+    ctx.fillStyle = "#bae6fd";
+    ctx.font = "bold 11px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`EMP SURGE IN ${state.empCooldown.toFixed(1)}s`, CANVAS_WIDTH / 2, 136);
+    ctx.restore();
+  }
     ctx.save();
     ctx.fillStyle = "rgba(124, 45, 18, 0.88)";
     ctx.strokeStyle = "#f97316";
@@ -1550,26 +1604,31 @@ function renderTile(ctx, tile) {
 function renderBrushSwitches(ctx) {
   for (const sw of state.brushContacts) {
     const hovered = state.hoverSwitch === sw.id;
+    const isLocked = state.lockedBrushId === sw.id && state.lockTimer > 0;
     ctx.save();
-    ctx.fillStyle = hovered ? "#162944" : "#0b1628";
-    ctx.strokeStyle = sw.active ? "#38bdf8" : "#f97316";
-    ctx.lineWidth = hovered ? 2.5 : 1.5;
+    ctx.fillStyle = isLocked ? "#2a1215" : hovered ? "#162944" : "#0b1628";
+    ctx.strokeStyle = isLocked ? "#ef4444" : sw.active ? "#38bdf8" : "#f97316";
+    ctx.lineWidth = hovered || isLocked ? 2.5 : 1.5;
     ctx.fillRect(sw.x, sw.y, sw.w, sw.h);
     ctx.strokeRect(sw.x, sw.y, sw.w, sw.h);
 
-    ctx.fillStyle = sw.active ? "#38bdf8" : "#f97316";
+    ctx.fillStyle = isLocked ? "#f87171" : sw.active ? "#38bdf8" : "#f97316";
     ctx.font = "bold 10px Consolas, monospace";
     ctx.textAlign = "center";
     ctx.fillText(sw.label, sw.x + sw.w / 2, sw.y + 16);
 
-    // Colored status indicator dot + ON/OFF label
-    ctx.beginPath();
-    ctx.arc(sw.x + 22, sw.y + 29, 4, 0, Math.PI * 2);
-    ctx.fill();
+    if (isLocked) {
+      ctx.fillStyle = "#fecaca";
+      ctx.fillText(`LOCKED ${state.lockTimer.toFixed(1)}s`, sw.x + sw.w / 2, sw.y + 33);
+    } else {
+      ctx.beginPath();
+      ctx.arc(sw.x + 22, sw.y + 29, 4, 0, Math.PI * 2);
+      ctx.fill();
 
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "bold 10px Consolas, monospace";
-    ctx.fillText(sw.active ? "ON" : "OFF", sw.x + sw.w / 2 + 6, sw.y + 33);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 10px Consolas, monospace";
+      ctx.fillText(sw.active ? "ON" : "OFF", sw.x + sw.w / 2 + 6, sw.y + 33);
+    }
     ctx.restore();
   }
 }
@@ -1653,6 +1712,28 @@ function renderLevel1Hints(ctx) {
 
   // Continuity established / interrupted feedback banner
   if (state.statusBanner.timer > 0) {
+    state.empFlashAlpha = Math.max(0, state.empFlashAlpha - dt * 2.5);
+  }
+
+  if (state.lockTimer > 0) {
+    state.lockTimer = Math.max(0, state.lockTimer - dt);
+    if (state.lockTimer === 0) state.lockedBrushId = null;
+  }
+
+  if (state.sectorIndex >= 1) {
+    state.empCooldown -= dt;
+    if (state.empCooldown <= 0) {
+      state.empCooldown = 14;
+      state.lockedBrushId = state.lastBrushId;
+      state.lockTimer = 4.5;
+      state.empFlashAlpha = 0.45;
+      state.tremor.trigger(6);
+      state.empPulses.push(
+        new EMPPulse(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 28, "#38bdf8", 320)
+      );
+      playTone(180, 0.2, "sawtooth");
+    }
+  }
     ctx.globalAlpha = Math.min(1, state.statusBanner.timer);
     ctx.fillStyle = state.statusBanner.color;
     ctx.font = "bold 14px Consolas, monospace";
