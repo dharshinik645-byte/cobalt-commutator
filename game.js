@@ -976,7 +976,7 @@ if (
     completeSector();
   }
 }
-}
+
 
 function completeSector() {
   const timeBonus = Math.round(state.timeLeft * 15);
@@ -1230,7 +1230,7 @@ if (
 ) {
   renderOverlay(ctx);
 }
-}
+
 
 function renderBackground(ctx) {
   const grad = ctx.createRadialGradient(
@@ -2013,5 +2013,6 @@ function renderLevel1Hints(ctx) {
       }
     }
 
-    window.addEventListener("DOMContentLoaded", initGame);
-
+    window.addEventListener("DOMContentLoaded", initGame)
+  }
+}
